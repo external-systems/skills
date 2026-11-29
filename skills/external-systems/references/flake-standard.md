@@ -101,8 +101,9 @@ than doing it unasked.
   GitHub Actions, once.
 - **Ruleset** `.github/rulesets/default.json` (from the template): PRs
   only, squash only, linear history, signed commits, no force-push or
-  deletion, `ci / flake-check` required on an up-to-date branch. GitHub
-  does not read the file: apply it with `gh api` (below). GitHub
+  deletion, `ci / flake-check` required, merges through a squash merge
+  queue. GitHub does not read the file: apply it with `gh api` (below).
+  Repo settings: auto-merge and auto-delete of head branches on. GitHub
   Free: no org rulesets, no rulesets or Pages on private repos.
   `pages: false` under `with:` keeps a repo's docs unpublished
   (secrets).
@@ -398,8 +399,10 @@ So `nix flake check` must build the docs (`flakeModules.default` adds
 `.github/rulesets/default.json`, copied from pkgs
 `templates/default/.github/rulesets/default.json`: squash only, linear
 history, signed commits, no force-push or deletion, PRs with 0 approvals,
-`ci / flake-check` required with strict (up to date) branches,
-OrganizationAdmin bypass (`pull_request`). GitHub does not read the
+`ci / flake-check` required without strict (up to date) branches,
+a squash `merge_queue`, OrganizationAdmin bypass (`pull_request`).
+The queue runs `ci / flake-check` (`merge_group`) on each PR on top of
+`main` and the PRs ahead of it, so no branch needs updating by hand. GitHub does not read the
 file; apply it once after the CI PR merges (the check must exist first):
 
 ```bash
@@ -414,8 +417,22 @@ If an existing ruleset already requires a check the new CI no longer
 reports (e.g. `flake-check` from an old `check.yml`), replace it
 *before* merging the CI PR, or the PR cannot merge.
 
-The org is on GitHub Free: no org-level rulesets, and no Pages or
-rulesets on private repos.
+The org is on GitHub Free: no org-level rulesets, and no Pages,
+rulesets or merge queue on private repos.
+
+Repo settings, once per repo:
+
+```bash
+gh api -X PATCH repos/external-systems/<repo> -F allow_auto_merge=true -F delete_branch_on_merge=true
+```
+
+Merging with the queue: `gh pr merge <n> --auto --squash` puts the PR in
+the queue once its checks pass (gh says "The merge strategy for main is
+set by the merge queue"); the queue merges it and GitHub deletes the
+branch. The queue state is only in GraphQL
+(`pullRequest(number: N) { mergeQueueEntry { state position } }`). A
+repo without a queue still needs `gh pr update-branch <n>` when another
+PR merged first, or auto-merge waits forever on "Required to update".
 
 ### Pages
 

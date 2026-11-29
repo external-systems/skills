@@ -128,8 +128,9 @@ characters.
   merge order, monthly cost for infrastructure.
 - **Agents never merge, approve, bypass or deploy** (`clan machines
   update`, `nixos-rebuild`): report the command for the owner. The one
-  exception: the owner explicitly allows merging (or auto-merge) for a
-  named repo in the session; it never covers deploys.
+  exception: the owner explicitly allows merging (or auto-merge, which
+  enters the merge queue) for a named repo in the session; it never
+  covers deploys.
 - **A repo with its own gates** (infrastructure plans and applies) says
   so in its `AGENTS.md`; those gates come on top of these rules.
 
