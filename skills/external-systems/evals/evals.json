@@ -7,10 +7,10 @@
       "expected_output": "A successful root store connectivity check and a fresh no-substitutes build with local jobs disabled, with explicit log evidence naming euc-hel-0 and no reliance on --rebuild.",
       "files": [],
       "expectations": [
-        "Checks the root nix-daemon connection with sudo nix store info --store ssh-ng://euc-hel-0",
+        "Checks the root nix-daemon connection with sudo nix store info --store ssh-ng://rb-remote-builder@remote-builder-euc-hel-0",
         "Uses a genuinely fresh derivation or otherwise proves the output was not already present",
         "Disables local jobs with --max-jobs 0 and disables substituters for the proof",
-        "Provides actual build-log evidence naming ssh-ng://nix-ssh@euc-hel-0",
+        "Provides actual build-log evidence naming ssh-ng://rb-remote-builder@remote-builder-euc-hel-0",
         "Does not rely on the incompatible --rebuild plus zero-local-jobs combination and does not edit or deploy configuration"
       ]
     },

@@ -1,7 +1,10 @@
 # remote-builder
 
 Use euc-hel-0 through the Nix daemon's configured distributed builders.
-It is currently the org's only deployed builder. Every `pc`-tagged clan
+It is currently the org's only deployed builder, served by the
+clanServices `remote-builder` instance `remote-builder`: an own sshd per
+instance, the ssh alias `remote-builder-euc-hel-0` and the untrusted
+instance user `rb-remote-builder`. Every `pc`-tagged clan
 machine is a client; do not assume an unlisted machine has access.
 
 The client configuration already contains the builder, SSH alias, root-only
@@ -52,12 +55,15 @@ Do not use `--max-jobs 0` for this: zero local jobs disables local builds.
 First check the same root-only connection the daemon uses:
 
 ```sh
-sudo -n nix store info --store ssh-ng://euc-hel-0
+sudo -n nix store info --store ssh-ng://rb-remote-builder@remote-builder-euc-hel-0
 ```
 
-A healthy result reports the remote Nix version and `Trusted: 1`. The
-restricted `nix-ssh` account serves a store, not a login shell, so an
-interactive SSH failure is not a builder failure.
+A healthy result reports the remote Nix version and `Trusted: 0`: the
+instance is untrusted by default, so a client cannot put paths of its
+choice into the server's store. Plain `euc-hel-0` is not an ssh alias on
+the clients. The instance key speaks the store protocol only (forced
+`nix-daemon --stdio`), so an interactive SSH failure is not a builder
+failure.
 
 Then build a fresh derivation with local jobs and substituters disabled:
 
@@ -71,7 +77,7 @@ The unique name prevents an existing output from hiding a skipped build.
 Success requires a log line like:
 
 ```text
-building '...drv' on 'ssh-ng://nix-ssh@euc-hel-0'...
+building '...drv' on 'ssh-ng://rb-remote-builder@remote-builder-euc-hel-0'...
 ```
 
 For a real package, `nix build --max-jobs 0 -L .#<attr>` disables ordinary
@@ -122,11 +128,12 @@ execution, and result copying have different causes.
 
    ```sh
    sudo -n cat /etc/nix/machines
-   sudo -n nix store info --store ssh-ng://euc-hel-0
+   sudo -n nix store info --store ssh-ng://rb-remote-builder@remote-builder-euc-hel-0
    journalctl -u nix-daemon -b
    ```
 
-   The machine entry should name `euc-hel-0`, both Linux systems, 16 jobs,
+   The machine entry should name `remote-builder-euc-hel-0` (user
+   `rb-remote-builder`), both Linux systems, 16 jobs,
    speed factor 10, and the four features above. The key path is expected
    to be root-only because nix-daemon, not the calling user, opens SSH.
    When investigating an older incident, widen the journal time range;
@@ -138,6 +145,7 @@ execution, and result copying have different causes.
 | Build runs locally | Scheduling is allowed, not necessarily broken. Use the fresh-derivation proof when placement must be verified. |
 | `Host key verification failed` or host key changed | The pinned host key no longer matches, commonly after a server reinstall. Do not disable host-key checking or delete the mismatch by hand. Verify the current public host-key var and client known-hosts generation; a human updates the source and redeploys. |
 | `Permission denied (publickey)` | The client key is missing, unreadable by root, or not authorized on the server. Check vars presence and deployment state without printing either private half. A new client needs vars generation, then a server deploy to authorize its public key, then a client deploy. |
+| `Nix daemon disconnected unexpectedly` right after the SSH login (`Trusted` never printed) | The server's nix-daemon refused the instance user: it is not in the server's `nix.settings.allowed-users`. The service adds its instance users since clanServices #65 and asserts the server sets its own list; an older deploy of the server has this bug. A human updates the server. |
 | Connection timeout or refused | Check reachability and the server service. The configured alias fails after 5 seconds; with local jobs enabled Nix can fall back to local builds, while `--max-jobs 0` makes the failure explicit. |
 | Required feature or system has no builder | Compare the derivation's system and `requiredFeatures` with `/etc/nix/machines`. VM tests need `kvm` and `nixos-test`; cross-system builds depend on the advertised emulated system. |
 | Remote-only build failure | Inspect the `-L` remote build log and compare resources, emulation, and required features with a local run. A started remote build that fails does not automatically retry locally; fix the cause or rerun deliberately. |
@@ -169,7 +177,8 @@ nix flake check --show-trace
 The focused check runs all service eval tests, including remote-builder.
 When changing supported features or SSH timeouts, update their expected
 values in `eval-tests.nix`; those assertions are intentional drift guards.
-The service has no VM suite. Test inventory wiring separately in
+Its VM suite is `remote-builder` (`vm-test remote-builder --remote`); its
+servers use a restricted `allowed-users` like the fleet. Test inventory wiring separately in
 external-systems/home with its full `nix flake check`; home's current
 `remote-builder` instance assigns `server` to euc-hel-0 and `client` to the
 `pc` tag.
@@ -185,7 +194,8 @@ Outside clan clients, CI can use the instance's shared CI key and an explicit
 private key; it is never deployed by the service. Do not assume existing CI
 uses the builder: home's current GitHub Actions workflow runs on
 `ubuntu-latest` without it. Treat every authorized key as root on the
-builder's store: `nix.sshServe` enables trusted writes.
+builder's store only on a `trusted` instance; the default `untrusted`
+instance gives no key trusted writes.
 
 ## Source of truth
 
