@@ -3,8 +3,10 @@
 Use euc-hel-0 through the Nix daemon's configured distributed builders.
 It is currently the org's only deployed builder, served by the
 clanServices `remote-builder` instance `remote-builder`: an own sshd per
-instance, the ssh alias `remote-builder-euc-hel-0` and the untrusted
-instance user `rb-remote-builder`. Every `pc`-tagged clan
+instance, the ssh alias `remote-builder-euc-hel-0` and the instance user
+`rb-remote-builder`. home names the instance `trusted`: the `pc`
+machines are one trust domain, and an untrusted builder refuses every
+input a client built itself. Every `pc`-tagged clan
 machine is a client; do not assume an unlisted machine has access.
 
 The client configuration already contains the builder, SSH alias, root-only
@@ -58,9 +60,10 @@ First check the same root-only connection the daemon uses:
 sudo -n nix store info --store ssh-ng://rb-remote-builder@remote-builder-euc-hel-0
 ```
 
-A healthy result reports the remote Nix version and `Trusted: 0`: the
-instance is untrusted by default, so a client cannot put paths of its
-choice into the server's store. Plain `euc-hel-0` is not an ssh alias on
+A healthy result reports the remote Nix version and `Trusted: 1` (home's
+instance is `trusted`; an `untrusted` instance reports `Trusted: 0` and
+refuses unsigned inputs the client built itself: `lacks a signature by a
+trusted key`). Plain `euc-hel-0` is not an ssh alias on
 the clients. The instance key speaks the store protocol only (forced
 `nix-daemon --stdio`), so an interactive SSH failure is not a builder
 failure.
@@ -189,13 +192,14 @@ server addresses in the values flake, never in this public skill.
 
 ## CI and trust boundary
 
-Outside clan clients, CI can use the instance's shared CI key and an explicit
-`--builders` entry or remote store. Only an operator should retrieve that
-private key; it is never deployed by the service. Do not assume existing CI
-uses the builder: home's current GitHub Actions workflow runs on
-`ubuntu-latest` without it. Treat every authorized key as root on the
-builder's store only on a `trusted` instance; the default `untrusted`
-instance gives no key trusted writes.
+home's instance has no CI key (`ciKey` off): it is `trusted`, and a
+trusted server serves no other instance (DP-B1), so a CI key would be
+root on the store too. CI that needs a builder gets its own untrusted
+instance on another machine, with its shared CI key and an explicit
+`--builders` entry (the clanServices README, section "CI"). No CI uses
+the builder today: home's GitHub Actions workflow runs on
+`ubuntu-latest`. Treat every authorized key of a `trusted` instance as
+root on the builder's store.
 
 ## Source of truth
 
