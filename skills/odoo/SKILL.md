@@ -1,6 +1,6 @@
 ---
 name: odoo
-description: "Odoo test instances on the owner's machines through external-systems/modules hostSpec.services.odoo: configuring instances (demo data, apps, language, memory, LAN or public exposure), using them (URLs, admin login, Mailpit, odoo-reset, odoo-snapshot, odoo-purge, odoo-hosts, Windows LAN clients), maintaining and changing the module (start sequence, reset copies, package bumps, VM tests), and debugging instances that do not start, crash, run slow or lose mail. Load for any Odoo task on these machines, even when the user only says Odoo, ERP or a machine name like beelink."
+description: "Odoo test instances on the owner's machines through external-systems/modules hostSpec.services.odoo: configuring instances (demo data, apps, language, memory, LAN or public exposure), using them (URLs, admin login, Mailpit, odoo-reset, odoo-snapshot, odoo-purge, odoo-hosts, Windows LAN clients), Odoo versions (odoo19 and odoo20 side by side, bumping the packages, moving an instance to a new version), maintaining and changing the module (start sequence, reset copies, package bumps, VM tests), and debugging instances that do not start, crash, run slow or lose mail. Load for any Odoo task on these machines, even when the user only says Odoo, ERP or a machine name like beelink."
 ---
 
 # odoo
@@ -15,8 +15,29 @@ for non-technical users in `ceo-odoo.md` (with its own deck,
 `documentation/slides/ceo-odoo.md`), published at
 `https://modules.external.systems/odoo.html`). Machines enable it in
 external-systems/home (`machines/<machine>/configuration.nix`; beelink
-does). Read the module's header comment before changing it: it is the
-design summary.
+does: `demo19`, `blank19`, `demo20`, `blank20`). Read the module's
+header comment before changing it: it is the design summary.
+
+## Versions
+
+external-systems/pkgs builds both, in `overlays.odoo` (so `pkgs.odoo19`
+and `pkgs.odoo20` wherever the org overlay applies) and as
+`packages.<system>.odoo{19,20}`:
+
+| Package | Source | Notes |
+| --- | --- | --- |
+| `odoo20` (module default) | `pkgs/odoo/odoo20.nix`, Odoo's nightly zip (`nightly.odoo.com/20.0/nightly/src/`) | nixpkgs has none; bump `odooRelease` and the hash |
+| `odoo19` | `pkgs/odoo/odoo19.nix`, nixpkgs' `odoo19` with fixes | pypdf instead of insecure PyPDF2, makeWrapper args |
+
+odoo/odoo has no release tags; `20.0` is the stable branch (`saas-*` are
+Odoo Online releases). An instance picks its version with `package`;
+add an instance per version to compare them. Within a series a new
+package means `-u all` and the data stays; **another series (19.0 to
+20.0) cannot be updated** (that needs Odoo's paid upgrade service), so
+the module creates the database again and the data is lost. Odoo 20
+API changes already hit: `ir.config_parameter.set_param` is gone
+(`set_str`, `set_bool`), `ir.attachment.datas` is gone (`raw`, base64
+over RPC).
 
 ## The shape
 
@@ -42,7 +63,7 @@ faces the network, and only for exposed instances.
 
 ```nix
 # external-systems/home, machines/<machine>/configuration.nix
-{lib, secrets, ...}: let
+{pkgs, secrets, ...}: let
   wifi = secrets.hosts.<machine>.links.wifi;
 in {
   hostSpec.services.odoo = {
@@ -52,11 +73,12 @@ in {
       allowedClients = [secrets.networks.${wifi.network}.ipv4.cidr];
     };
     instances = {
-      demo = {
+      demo20 = {
         modules = ["sale_management" "crm"];  # apps at creation
         expose.lan = true;
       };
-      blank = {demoData = false; expose.lan = true;};
+      blank20 = {demoData = false; expose.lan = true;};
+      demo19 = {package = pkgs.odoo19; expose.lan = true;};
     };
   };
 }
@@ -108,6 +130,9 @@ user's test data. Deploys (`clan machines update`) and
 
 ExecStartPre steps, each idempotent, each logging a `pre-start:` line:
 
+0. as root (`odoo-series-check`): the database's series (base's
+   `latest_version`) differs from `odoo --version` → drop the database,
+   its files and reset copy, so step 2 creates it again.
 1. runtime config: the store config plus the master password, 0600.
 2. **first start** (no `.odoo.initialized`): `--init=base,<modules>`,
    demo data and language as configured, `odoo neutralize`, then its
@@ -138,7 +163,7 @@ behaviour gets a subtest in the VM test that owns it:
 | --- | --- |
 | `odoo` | instances, HTTPS, logins, isolation, websocket, nginx reload, secrets out of the store, loopback only, crash restart, memory caps, reboots |
 | `odoo-reset` | reset copy, `odoo-reset`, `odoo-snapshot`, `odoo-purge`, refusals |
-| `odoo-lifecycle` | `modules`, neutralize, Mailpit, package bump and new apps (specialisation) |
+| `odoo-lifecycle` | `modules`, neutralize, Mailpit, package bump and new apps, then 19.0 to 20.0 (specialisations) |
 | `odoo-lan` | LAN exposure, `hosts.txt`/`ca.crt` bootstrap, allow-list, DHCP address change |
 | `odoo-public` | ACME (pebble), public hardening |
 | `odoo-firefox` | a home-manager Firefox trusts the CA |
