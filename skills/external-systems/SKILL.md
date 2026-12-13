@@ -1,6 +1,6 @@
 ---
 name: external-systems
-description: "The external-systems GitHub org and its standards: which repo owns what and where a change goes, flake and devenv wiring, CI, rulesets, worktrees, PRs and merge order, plus references for secrets (varlock and 1Password), NixOS VM tests, the euc-hel-0 remote builder, docs and slides, and agent skills. Load at the start of any work in an org repo or ~/external-systems, and whenever secrets, .env files, VM tests, remote builds, docs, slides or skills come up."
+description: "The external-systems GitHub org and its standards: which repo owns what and where a change goes, flake and devenv wiring, CI, rulesets, worktrees, PRs and merge order, plus references for secrets (varlock and 1Password), infra clans (terranix), NixOS VM tests, the euc-hel-0 remote builder, docs and slides, and agent skills. Load at the start of any work in an org repo or ~/external-systems, and whenever secrets, .env files, tofu stacks, VM tests, remote builds, docs, slides or skills come up."
 ---
 
 # external-systems — the org's repos
@@ -38,8 +38,8 @@ check the working directory first.
 ```
 
 A repo never imports something below it: pkgs knows nothing about
-machines, modules nothing about users or IPs, and only home names
-machines.
+machines, modules nothing about users or IPs, and only a clan repo
+(home, infra clans) names machines.
 
 | Repo | Owns | Never holds |
 |---|---|---|
@@ -49,11 +49,13 @@ machines.
 | **not-secrets** | The values schema, `lib`, `flakeModules.{values,checks}`, public placeholder values (RFC 5737/3849/7042/2606 ranges only). | Any real value (`checks.placeholders-only`) |
 | **secrets** | Private. Only `values/`: real addresses, interfaces, MACs, deploy targets, storage box ids. Same outputs as not-secrets; `checks.shape-parity`. | Credentials (those are clan vars) |
 | **home** | The clan: `inventory.nix`, `machines/`, users and their home-manager profiles, home-only clan services, `sops/`, `vars/`. Deploys run from here. | Packages, overlays, reusable modules, skills, IP literals |
-| **clanServices** | Standalone clan services (`k3s`, `rke2`, `netif`, `routed-fabric`, `wireguard-mesh`); `SPEC.md` is its contract. home consumes `remote-builder`; the Kubernetes machines still live in andrewthomaslee/borg. | Machines, real values |
+| **clanServices** | Standalone clan services (`rke2`, `k3s`, `netif`, `routed-fabric`, `edge`, ...); `SPEC.md` is its contract. home consumes `remote-builder`; clan-infra tests the rest on Hetzner. | Machines, real values |
 
 Every other repo in the org is **standalone**: a project of its own
 that follows the same standard and consumes pkgs, and that nothing
-consumes. Its `AGENTS.md` says what it is.
+consumes. Its `AGENTS.md` says what it is. An **infra clan**
+(clan-infra) is a private clan that also owns its infrastructure
+([references/infra-repos.md](references/infra-repos.md)).
 
 How the links work:
 
@@ -94,7 +96,8 @@ Read the linked file or skill when a task touches the standard.
 | Builds | euc-hel-0 takes builds automatically; never weaken its SSH | [references/remote-builder.md](references/remote-builder.md) |
 | Python | uv workspace, `flakeModules.python`, ruff and ty | the `uv2nix` skill |
 | Agent skills | Every skill in external-systems/skills, picked per user in home | [references/skills-repo.md](references/skills-repo.md) |
-| Clan fleet | Machines, inventory and vars only in home; vars generated on a branch | home's `AGENTS.md`, the `clan-core` skill |
+| Clan fleet | Machines, inventory and vars only in a clan repo; vars generated on a branch | home's `AGENTS.md`, the `clan-core` skill |
+| Infra clans | terranix stacks; `fleet.nix` intent, committed `facts.json`; the owner applies | [references/infra-repos.md](references/infra-repos.md) |
 
 A new org standard is one row here plus `references/<topic>.md`; a
 whole technology with its own trigger words is its own skill instead.
@@ -106,19 +109,16 @@ characters.
 - **Never push to `main`.** Every change is a branch in its own
   worktree (the ground rules) and a PR in the repo that owns it. One concern per PR, one PR per repo.
 - **Before pushing:** `git add -A` (Nix only sees tracked files),
-  `fmt`, `check`, and build what you touched. `check` is
-  `nix run .#flake-check`: it fails on dangerous evaluation warnings
-  (`evalWarnings.deny`: ignored, removed or insecure config) and lists the
-  rest, which may wait.
-- **GitHub from the shell:** read repo settings with
-  `gh api repos/external-systems/<repo> --jq '<fields>'` (`gh repo view
-  --json` lacks settings such as `allow_auto_merge`). On the private
+  `fmt`, `check`, and build what you touched. `check`
+  (`nix run .#flake-check`) also fails on dangerous evaluation warnings
+  (`evalWarnings.deny`).
+- **GitHub from the shell:** read settings with
+  `gh api repos/external-systems/<repo> --jq '<fields>'` (`gh repo view`
+  lacks some). On the private
   `secrets` repo the token cannot read a PR's `statusCheckRollup`; read
   CI with `gh run list -b <branch> --json status,conclusion`.
-- **Private inputs outside devenv** (home evaluating `secrets`): Nix gets
-  a 404 without a token. The devenv shell sets it from `GH_TOKEN` or
-  `gh auth token`; for one
-  command, `NIX_CONFIG="access-tokens = github.com=$(gh auth token)"`.
+- **Private inputs outside devenv**: Nix gets a 404 without a token;
+  for one command, `NIX_CONFIG="access-tokens = github.com=$(gh auth token)"`.
 - **Commits:** imperative subject naming the change, body says why. The
   PR is squash-merged and its title becomes the commit on `main`: make
   it a good one.
@@ -127,11 +127,10 @@ characters.
   the reviewer must know: behaviour or URL changes, lock-size changes,
   merge order, monthly cost for infrastructure.
 - **Agents never merge, approve, bypass or deploy** (`clan machines
-  update`, `nixos-rebuild`): report the command for the owner. The one
-  exception: the owner explicitly allows merging (or auto-merge, which
-  enters the merge queue) for a named repo in the session; it never
-  covers deploys.
-- **A repo with its own gates** (infrastructure plans and applies) says
+  update`, `nixos-rebuild`, `tofu apply`): report the command. The one
+  exception: the owner allows merging (or auto-merge) for a named repo
+  in the session; never deploys.
+- **A repo with its own gates** (an infra clan's plan and apply) says
   so in its `AGENTS.md`; those gates come on top of these rules.
 
 ## Merge order across repos
