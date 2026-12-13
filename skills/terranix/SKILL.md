@@ -25,7 +25,7 @@ nixpkgs; use the 2.9.0 tag when an older package set cannot be bumped.
 | Author Nix modules, escape references, consume external HCL modules, or use lifecycle blocks | [references/modules.md](references/modules.md) |
 | Configure Hetzner, AWS, GCP, Azure, Cloudflare, or Proxmox | [references/providers.md](references/providers.md) |
 | Configure state, Hetzner path-style S3, upgrade pins, debug, plan, import, or destroy | [references/state-and-operations.md](references/state-and-operations.md) |
-| Work in an external-systems org repo (stacks, facts handed to a clan, 1Password, apply gates) | the org standard first: `references/infra-repos.md` in the external-systems skill |
+| Work in an external-systems org repo (org-pkgs `flakeModules.terranix`, stacks, facts, 1Password, apply gates) | the org standard first: `references/infra-repos.md` in the external-systems skill; the module replaces the wiring in this skill's flake-parts reference |
 
 Read only the relevant reference, plus the provider's official documentation
 for resource schemas. For broader Terraform/OpenTofu policy, testing, and state

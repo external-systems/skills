@@ -8,7 +8,7 @@ code, the Nix store, a `.env` file, a PR or terminal output.
 | What a repo's tooling needs on a developer machine: the clan SOPS admin key, API and registry tokens, Terraform/OpenTofu variables | 1Password, owner's personal account (`my.1password.com`), vault `Personal` | varlock loads it from `.env.schema` for one command (below) |
 | What a NixOS machine needs at runtime: service passwords, keys, tokens, certificates | clan vars in external-systems/home (`sops/`, `vars/`) | the `clan-core` skill; generate on a branch (home's `AGENTS.md`) |
 | Addresses, interfaces, deploy targets | external-systems/secrets (values, not credentials) | `inputs.secrets.values.*` |
-| An infra clan's provider tokens, state keys and admin SSH key | 1Password, the repo's own vault | [infra-repos.md](infra-repos.md) |
+| A terranix repo's provider tokens, state keys and admin SSH key | 1Password, the repo's own vault | [infra-repos.md](infra-repos.md) |
 | What CI needs | nothing: org CI is `nix flake check` and needs no secret | private inputs use the workflow's own token |
 
 ## The repo side: `.env.schema`
