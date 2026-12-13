@@ -1,6 +1,6 @@
 ---
 name: external-systems
-description: "The external-systems GitHub org and its standards: which repo owns what and where a change goes, flake and devenv wiring, CI, rulesets, worktrees, PRs and merge order, plus references for secrets (varlock and 1Password), infra clans (terranix), NixOS VM tests, the euc-hel-0 remote builder, docs and slides, and agent skills. Load at the start of any work in an org repo or ~/external-systems, and whenever secrets, .env files, tofu stacks, VM tests, remote builds, docs, slides or skills come up."
+description: "The external-systems GitHub org and its standards: which repo owns what and where a change goes, flake and devenv wiring, CI, rulesets, worktrees, PRs and merge order, plus references for secrets (varlock and 1Password), terranix and infra clans, NixOS VM tests, the euc-hel-0 remote builder, docs and slides, and agent skills. Load at the start of any work in an org repo or ~/external-systems, and whenever secrets, .env files, tofu stacks, VM tests, remote builds, docs, slides or skills come up."
 ---
 
 # external-systems — the org's repos
@@ -43,7 +43,7 @@ machines, modules nothing about users or IPs, and only a clan repo
 
 | Repo | Owns | Never holds |
 |---|---|---|
-| **pkgs** | The single nixpkgs, flake-parts and import-tree every repo follows. Packages and `overlays.{default,kubernetes,ifstate,tools}`, `flakeModules.default` (also `.treefmt`, `.docs`, `.vmTests`, `.python`), the org devenv shell (`org-pkgs/devenv`, `org-pkgs/devenv/python`), the repo template, `org-ci.yml`. | Inventory, clan vars, fleet policy |
+| **pkgs** | The single nixpkgs, flake-parts and import-tree every repo follows. Packages and `overlays.{default,kubernetes,ifstate,tools}`, `flakeModules.default` (also `.treefmt`, `.docs`, `.vmTests`, `.python`, `.terranix`), the org devenv shell (`org-pkgs/devenv`, `org-pkgs/devenv/python`), the repo template, `org-ci.yml`. | Inventory, clan vars, fleet policy |
 | **skills** | Every agent skill (`skills/`), external sources as `skills-*` inputs, presets, `mkSkillsTree`, `mkSkillsRuntime`, the skill checks and apps. See [references/skills-repo.md](references/skills-repo.md). | Secrets, IPs, hostnames |
 | **modules** | Reusable NixOS (`nixosModules.*`, `hostSpec.*`) and home-manager (`homeModules.*`, `homeSpec.*`) modules, all off until enabled. `homeModules.agents` installs the skills tree. | Machines, users, packages, IPs, account ids |
 | **not-secrets** | The values schema, `lib`, `flakeModules.{values,checks}`, public placeholder values (RFC 5737/3849/7042/2606 ranges only). | Any real value (`checks.placeholders-only`) |
@@ -97,7 +97,7 @@ Read the linked file or skill when a task touches the standard.
 | Python | uv workspace, `flakeModules.python`, ruff and ty | the `uv2nix` skill |
 | Agent skills | Every skill in external-systems/skills, picked per user in home | [references/skills-repo.md](references/skills-repo.md) |
 | Clan fleet | Machines, inventory and vars only in a clan repo; vars generated on a branch | home's `AGENTS.md`, the `clan-core` skill |
-| Infra clans | terranix stacks; `fleet.nix` intent, committed `facts.json`; the owner applies | [references/infra-repos.md](references/infra-repos.md) |
+| Terranix, infra clans | `flakeModules.terranix` stacks; infra clans add `fleet.nix`, `facts.json` | [references/infra-repos.md](references/infra-repos.md) |
 
 A new org standard is one row here plus `references/<topic>.md`; a
 whole technology with its own trigger words is its own skill instead.
@@ -130,7 +130,7 @@ characters.
   update`, `nixos-rebuild`, `tofu apply`): report the command. The one
   exception: the owner allows merging (or auto-merge) for a named repo
   in the session; never deploys.
-- **A repo with its own gates** (an infra clan's plan and apply) says
+- **A repo with its own gates** (plan and apply) says
   so in its `AGENTS.md`; those gates come on top of these rules.
 
 ## Merge order across repos
