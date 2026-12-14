@@ -169,13 +169,17 @@ reinstall is never drift.
 
 ### Intent and facts
 
-- **Intent, `fleet.nix`**, by hand, typed by `lib/fleet.nix`: clan
-  name, state bucket, stacks, and per machine `stack`, `location`,
-  `type`, `ipv4`, `tags`, roles, `publicPorts`; per entry address
-  `stack`, `kind`, `family`. Stacks create exactly this; the inventory
-  takes names, tags and roles from it.
-- **Facts, `infra/<stack>/facts.json`**, typed by `lib/facts.nix` with
-  no free-form keys, the same shape for every provider:
+- **Intent, `fleet.nix`**, by hand, set as `infra.fleet` (schema in
+  org-pkgs `flakeModules/terranix/fleet-schema.nix`): name, public
+  names (`dns`), stacks, and per machine `stack`, `location`, `type`,
+  `ipv4`, `tags`, `labels`, `publicPorts`; per entry address `stack`,
+  `kind`, `family`. The clan's own fields (roles) extend the schema in
+  `flake-parts/infra.nix` by declaring `infra.fleet.machines` again,
+  and may set `labels`. Stacks create exactly this; the inventory takes
+  names, tags and roles from it.
+- **Facts, `infra/<stack>/facts.json`**, typed by org-pkgs
+  `facts-schema.nix` with no free-form keys, the same shape for every
+  provider:
 
   ```
   machines.<name> = { provider, providerId, location, ipv4?, ipv6,
@@ -183,9 +187,18 @@ reinstall is never drift.
   entries.<name>  = { kind, provider, providerId, prefix, holder? }
   ```
 
-- **The join, `lib/default.nix`** (`flake.lib.infra`), passed to every
-  stack through `infra.extraArgs`; `checks.fleet` fails on unknown
+- **The join**: org-pkgs `infra.join` (the repo publishes it as
+  `flake.lib.infra = config.infra.join;`), the stack arg `infra`; the
+  fleet is the arg `fleet`. org-pkgs `checks.fleet` fails on unknown
   keys, machines the fleet lacks, and stack or provider mismatches.
+- **Resources come from the org provider modules**, not the stack:
+  `infra.hcloud.enable` (servers, floating IPs, firewalls with
+  `firewall.extraRules`, the admin SSH key, facts) and
+  `infra.dns.cloudflare.enable` (the machines' names). Each brings its
+  teardown checks and its CLI (`cli <stack> hcloud|flarectl`). A stack
+  is its modules and its ports; a provider without a module is a pkgs
+  PR. Reference: pkgs' docs page "Terranix", "Fleet and provider
+  modules".
 - No values flake: an infra clan reads neither `secrets` nor
   `not-secrets`. What is not secret is in `fleet.nix` or facts.
 
@@ -213,8 +226,7 @@ clanServices as a fix or `specs/evidence/<date>/`.
 ### Layout additions
 
 ```
-fleet.nix                intent
-lib/                     fleet and facts schemas, the join
+fleet.nix                intent (infra.fleet); schemas and join are org-pkgs'
 inventory.nix            machines and instances from fleet + facts
 modules/<provider>/      NixOS modules a provider tag applies (disko, boot)
 machines/<name>/         facter.json and rare overrides

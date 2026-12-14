@@ -9,6 +9,11 @@ The version constraints below match the researched major versions on
 2026-10-28. Check the consumer's lockfile and the provider upgrade guide before
 copying them into an existing stack or upgrading a major version.
 
+In an external-systems org repo, do not write hcloud servers or
+Cloudflare records by hand: org-pkgs' `infra.hcloud` and
+`infra.dns.cloudflare` modules make them from `infra.fleet` (the
+external-systems skill, `references/infra-repos.md`).
+
 | Platform | Source | Authentication from the environment |
 |---|---|---|
 | Hetzner Cloud | `hetznercloud/hcloud` | `HCLOUD_TOKEN` |
