@@ -31,9 +31,11 @@ pkgs ships it; never copy its plumbing into a repo:
 
 ### Stacks
 
-- One stack is one OpenTofu state: `infra/<provider>-<env>/`
-  (`hcloud-test`, `hrobot-prod`). Split by provider, environment and
-  blast radius, never by file count.
+- One stack is one OpenTofu state: `infra/<purpose>-<env>/`
+  (`clan-test`, `clan-prod`). A stack holds every provider its purpose
+  needs (servers and their DNS names together), so it is never named
+  after one provider. Split by purpose, environment and blast radius,
+  never by file count.
 - A stack is a terranix module. It gets the arg `stack`,
   `infra.extraArgs` (the repo's data) and its own `extraArgs`.
 - Providers are inferred from its `terraform.required_providers`
