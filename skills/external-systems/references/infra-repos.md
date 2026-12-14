@@ -19,10 +19,10 @@ pkgs ships it; never copy its plumbing into a repo:
 - `flakeModules.terranix` (inside `flakeModules.default`) turns every
   `infra/<stack>/default.nix` into a stack: `packages.tofu-<stack>`,
   `checks.tofu-validate-<stack>` (offline), `legacyPackages.infra.<stack>`,
-  and `packages.bootstrap-state` for the `hetzner-s3` backend.
+  and `packages.state-check` for the `s3` backend.
 - `org-pkgs/devenv/terranix` (in `devenv.yaml` `imports`) adds the
-  scripts `plan`, `apply`, `facts`, `tofu`, `env-check`,
-  `bootstrap-state`.
+  scripts `plan`, `destroy`, `apply`, `teardown-check`, `facts`,
+  `tofu`, `env-check`, `state-check`.
 - The repo declares **no terranix input** (pkgs pins it). Its own Nix:
   the stacks and an `infra.*` settings module in `flake-parts/`.
 - Reference: pkgs' docs page "Terranix"
@@ -51,12 +51,25 @@ pkgs ships it; never copy its plumbing into a repo:
 
 ### State
 
-- `infra.state.backend = "hetzner-s3"`: one bucket per repo, key
-  `<stack>/terraform.tfstate`, OpenTofu's S3 lock file. Put the bucket
-  in a provider project of its own, so wiping or leaking a workload
-  project cannot touch state. Hetzner refuses conditional writes on
-  versioned buckets: the bucket stays unversioned (`bootstrap-state`
-  checks it and proves the lock).
+- `infra.state.backend = "s3"`: **one versioned AWS S3 bucket for the
+  whole org**, `external-systems-infra-tfstate` (`eu-central-1`), in
+  the AWS account `tf-state`, which holds nothing else. Each repo sets
+  `bucket`, `region` and `prefix` (the repo name): keys
+  `<prefix>/<stack>/terraform.tfstate`, workspaces `<prefix>/env:`,
+  OpenTofu's S3 lock file. `endpoint` is for another S3-compatible
+  service only.
+- One IAM user per repo (`tofu-state-<repo>`), limited to its prefix:
+  list (with an `s3:prefix` condition), get, put and delete objects;
+  read the bucket's versioning and location. No `DeleteObjectVersion`,
+  no bucket changes. Its key is the 1Password item `aws-s3-tfstate` in
+  the repo's vault. A new repo needs only this user and item (the
+  owner makes both), never a new bucket.
+- Bucket versioning is the history (old versions expire by lifecycle
+  rule). Rollback: the owner copies an old version over the current
+  object, nobody applying.
+- `state-check` proves it with the repo's own key: versioning on, the
+  prefix lists, a second create-only write is refused. Run it once per
+  new repo and after a policy change.
 - Encryption is on and enforced for state and plans
   (`TF_VAR_state_passphrase`). Losing the passphrase loses the state.
 - `backend = null` (local state) is for experiments only.
@@ -78,6 +91,12 @@ The org rule ([secrets.md](secrets.md)), plus:
   (a stack may have its own `infra/<stack>/.env.schema`).
 - Every tofu run happens inside `varlock run`: credentials exist only
   in that process and are redacted from its output.
+- `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` belong to the state
+  backend. A stack's AWS provider gets its own key
+  (`TF_VAR_aws_access_key_id`, `TF_VAR_aws_secret_access_key`, set as
+  `provider.aws.access_key`/`secret_key`); pkgs refuses to build a
+  stack whose AWS provider has none. Workloads live in AWS member
+  accounts of their own, never `tf-state`.
 - A provider token is project-wide on Hetzner: a token a machine holds
   is its own token, in a project that holds only what it may touch.
 - Items are named `<tool>-<purpose>`; the repo's bootstrap guide lists
@@ -87,9 +106,10 @@ The org rule ([secrets.md](secrets.md)), plus:
 
 On top of the org rules, stated in the repo's `AGENTS.md`:
 
-- Agents may run `plan`, `facts`, `env-check` and read-only `tofu`
-  commands. `apply`, `destroy`, `import`, `state` changes,
-  `force-unlock` and `bootstrap-state` are the owner's.
+- Agents may run `plan`, `facts`, `env-check`, `teardown-check`,
+  `state-check` (it changes nothing lasting) and read-only `tofu`
+  commands. `apply`, `destroy`, `import`, `state` changes and
+  `force-unlock` are the owner's.
 - **Test stacks** the repo's `AGENTS.md` names are the exception:
   agents apply and destroy them in a test cycle (throwaway branch,
   apply, test, destroy, prove the teardown with the provider CLI). An
