@@ -40,8 +40,12 @@ pkgs ships it; never copy its plumbing into a repo:
   (nixpkgs `terraform-providers.<ns>_<name>`); override with
   `infra.stacks.<stack>.providers`. OpenTofu only, never Terraform.
 - A stack never reaches inside an OS: no provisioners, no `local-exec`,
-  no nixos-anywhere. Objects others depend on (floating IPs, DNS zones,
-  SSH key resources) carry `prevent_destroy`.
+  no nixos-anywhere. In a production stack, objects others depend on
+  (floating IPs, DNS zones, SSH key resources) carry `prevent_destroy`;
+  a test stack has none, so one destroy tears it down whole.
+- A machine stack makes its own machines' DNS records from its servers'
+  addresses in the same run: no separate DNS stack, and a record never
+  outlives its address (a reused address would inherit the name).
 
 ### State
 
@@ -84,6 +88,12 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
 - Agents may run `plan`, `facts`, `env-check` and read-only `tofu`
   commands. `apply`, `destroy`, `import`, `state` changes,
   `force-unlock` and `bootstrap-state` are the owner's.
+- **Test stacks** the repo's `AGENTS.md` names are the exception:
+  agents apply and destroy them in a test cycle (throwaway branch,
+  apply, test, destroy, prove the teardown with the provider CLI). An
+  agent that applies one destroys it in the same session once its
+  tests end, pass or fail. Every run still waits for the owner's
+  1Password approval, the proof a human is at the keyboard.
 - `apply` applies only the saved plan, and refuses on `main` and with
   uncommitted `.nix`/`infra/` changes.
 - Flow: PR, `plan` summarised in the PR in plain words with the monthly

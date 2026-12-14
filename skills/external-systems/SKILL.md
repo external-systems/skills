@@ -127,11 +127,11 @@ characters.
   the reviewer must know: behaviour or URL changes, lock-size changes,
   merge order, monthly cost for infrastructure.
 - **Agents never merge, approve, bypass or deploy** (`clan machines
-  update`, `nixos-rebuild`, `tofu apply`): report the command. The one
-  exception: the owner allows merging (or auto-merge) for a named repo
-  in the session; never deploys.
-- **A repo with its own gates** (plan and apply) says
-  so in its `AGENTS.md`; those gates come on top of these rules.
+  update`, `nixos-rebuild`, `tofu apply`): report the command. The
+  owner may allow merging for a repo in the session; agents apply
+  and destroy a test stack named in `AGENTS.md`.
+- **A repo with its own gates** says so in its `AGENTS.md`;
+  they come on top of these rules.
 
 ## Merge order across repos
 
