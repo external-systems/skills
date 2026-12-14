@@ -4,7 +4,7 @@ Two layers. **Every** org repo that manages infrastructure with
 OpenTofu is a **terranix repo** (part 1): DNS, SaaS accounts, cloud
 projects, with or without machines. An **infra clan** (part 2) is a
 terranix repo that also runs a clan of NixOS machines on what it
-creates; external-systems/clan-infra is the first, and its `AGENTS.md`
+creates; external-systems/infrastructure is the first, and its `AGENTS.md`
 is the worked example.
 
 Read this before creating such a repo, adding a provider or stack,

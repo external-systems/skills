@@ -49,12 +49,12 @@ machines, modules nothing about users or IPs, and only a clan repo
 | **not-secrets** | The values schema, `lib`, `flakeModules.{values,checks}`, public placeholder values (RFC 5737/3849/7042/2606 ranges only). | Any real value (`checks.placeholders-only`) |
 | **secrets** | Private. Only `values/`: real addresses, interfaces, MACs, deploy targets, storage box ids. Same outputs as not-secrets; `checks.shape-parity`. | Credentials (those are clan vars) |
 | **home** | The clan: `inventory.nix`, `machines/`, users and their home-manager profiles, home-only clan services, `sops/`, `vars/`. Deploys run from here. | Packages, overlays, reusable modules, skills, IP literals |
-| **clanServices** | Standalone clan services (`rke2`, `k3s`, `netif`, `routed-fabric`, `edge`, ...); `SPEC.md` is its contract. home consumes `remote-builder`; clan-infra tests the rest on Hetzner. | Machines, real values |
+| **clanServices** | Standalone clan services (`rke2`, `k3s`, `netif`, `routed-fabric`, `edge`, ...); `SPEC.md` is its contract. home consumes `remote-builder`; infrastructure tests the rest on Hetzner. | Machines, real values |
 
 Every other repo in the org is **standalone**: a project of its own
 that follows the same standard and consumes pkgs, and that nothing
 consumes. Its `AGENTS.md` says what it is. An **infra clan**
-(clan-infra) is a private clan that also owns its infrastructure
+(infrastructure) is a private clan that also owns what it runs on
 ([references/infra-repos.md](references/infra-repos.md)).
 
 How the links work:
