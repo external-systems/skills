@@ -388,15 +388,13 @@ Invocation rule: if `IN_NIX_SHELL` is set, run tools directly
 shows you are NOT inside — fresh CI checkout, bare SSH session,
 non-interactive wrapper.
 
-Secret injection (home repo example): the devShell shellHook sets
-`CLAN_DIR=$REPO_ROOT` and runs `eval "$(bunx varlock load --format
-shell)"`, which loads the gitignored `.env` (schema `.env.schema`) and
-exports `SOPS_AGE_KEY`, `SOPS_AGE_PUBLIC_KEY`, `GITHUB_TOKEN`, and
-`TF_VAR_flakehub_token` — sops, clan vars, and GitHub tooling work
-without extra setup. The generic pattern: repos inject the tokens their
-tooling needs (sops, clan vars, CI) into the devShell. Assume present;
-verify with `printenv <NAME>` (presence, not value), never echo secret
-values into output or logs, and never manually source or re-load them.
+Secrets are not in the shell. Org repos scope each secret to the one
+command that needs it (`varlock run -- <cmd>`, e.g. home's `clan`
+script, an infra repo's `plan`/`up`): the shell never holds a token, and
+each such command asks 1Password for approval. Never load secrets into
+the shell (`eval "$(varlock load ...)"`), never write a `.env`, never
+echo a secret. The rule and the pattern: the external-systems skill,
+`references/secrets.md`.
 
 ## Working in a flake repo (agent contract)
 
