@@ -26,6 +26,11 @@ pkgs ships it; never copy its plumbing into a repo:
   flake's `tofu-<stack>` wrapper: gates first, then **one** `varlock
   run` (one 1Password approval) for the whole verb. varlock is the
   org package (`org.terranix.varlock`), never `bunx`.
+- Provider leftovers a destroy must not leave go in the flake:
+  `infra.stacks.<stack>.teardownChecks = pkgs: { name = "command"; }`,
+  read-only commands that print nothing when clean. `down` and
+  `teardown-check` run them inside the stack's own `varlock run`, so
+  they cost no extra approval.
 - The repo declares **no terranix input** (pkgs pins it). Its own Nix:
   the stacks and an `infra.*` settings module in `flake-parts/`.
 - Reference: pkgs' docs page "Terranix"
@@ -116,7 +121,7 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
 - **Test stacks** the repo's `AGENTS.md` names are the exception:
   agents bring them up and down in a test cycle (throwaway branch,
   `up <stack>`, test, `down <stack>`, which ends with the teardown
-  check: three approvals). An agent that brings one up brings it down
+  check: two approvals). An agent that brings one up brings it down
   in the same session once its tests end, pass or fail. A test stack
   records the branch that applied it and refuses another branch's
   plan; `down` works from any branch. Every run still waits for the owner's
