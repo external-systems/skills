@@ -32,8 +32,13 @@ SOPS_AGE_KEY=op(op://Personal/clan-sops-age/credential)
 SOPS_AGE_PUBLIC_KEY="age1..."
 ```
 
-- Pin the plugin version and varlock itself (`bunx varlock@1.24.0`, the
-  first release the 2.0 plugin accepts); bump both together.
+- Pin the plugin version and varlock itself (1.24.0, the first release
+  the 2.0 plugin accepts); bump both together. varlock is an org-pkgs
+  package: `org-pkgs.packages.<system>.varlock` in a flake, and
+  `config.org.terranix.varlock` in a shell that imports
+  `org-pkgs/devenv/terranix` (the org devenv shell applies no overlays,
+  so devenv's `pkgs` has no `varlock`). Elsewhere `bunx
+  varlock@1.24.0`, at a download per run.
 - Public values (public keys, ids that are not secret) sit in the schema
   with `@sensitive=false`.
 - Check the schema without printing values: `varlock load` shows each
@@ -50,6 +55,7 @@ never asks 1Password for anything:
 
 ```nix
 # devenv.nix: the command gets the secret, the shell does not
+# (a terranix shell: ${config.org.terranix.varlock}/bin/varlock instead of bunx)
 scripts.clan.exec = ''exec bunx varlock@1.24.0 run -- "$DEVENV_STATE/clan-cli/bin/clan" "$@"'';
 ```
 
