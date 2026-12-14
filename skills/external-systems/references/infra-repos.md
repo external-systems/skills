@@ -21,8 +21,11 @@ pkgs ships it; never copy its plumbing into a repo:
   `checks.tofu-validate-<stack>` (offline), `legacyPackages.infra.<stack>`,
   and `packages.state-check` for the `s3` backend.
 - `org-pkgs/devenv/terranix` (in `devenv.yaml` `imports`) adds the
-  scripts `plan`, `destroy`, `apply`, `teardown-check`, `facts`,
-  `tofu`, `env-check`, `state-check`.
+  scripts `plan`, `destroy`, `apply`, `up`, `down`, `teardown-check`,
+  `facts`, `tofu`, `env-check`, `state-check`. Each is one call of the
+  flake's `tofu-<stack>` wrapper: gates first, then **one** `varlock
+  run` (one 1Password approval) for the whole verb. varlock is the
+  org package (`org.terranix.varlock`), never `bunx`.
 - The repo declares **no terranix input** (pkgs pins it). Its own Nix:
   the stacks and an `infra.*` settings module in `flake-parts/`.
 - Reference: pkgs' docs page "Terranix"
@@ -111,13 +114,17 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
   commands. `apply`, `destroy`, `import`, `state` changes and
   `force-unlock` are the owner's.
 - **Test stacks** the repo's `AGENTS.md` names are the exception:
-  agents apply and destroy them in a test cycle (throwaway branch,
-  apply, test, destroy, prove the teardown with the provider CLI). An
-  agent that applies one destroys it in the same session once its
-  tests end, pass or fail. Every run still waits for the owner's
+  agents bring them up and down in a test cycle (throwaway branch,
+  `up <stack>`, test, `down <stack>`, which ends with the teardown
+  check: three approvals). An agent that brings one up brings it down
+  in the same session once its tests end, pass or fail. A test stack
+  records the branch that applied it and refuses another branch's
+  plan; `down` works from any branch. Every run still waits for the owner's
   1Password approval, the proof a human is at the keyboard.
-- `apply` applies only the saved plan, and refuses on `main` and with
-  uncommitted `.nix`/`infra/` changes.
+- `apply` applies only the saved plan, and refuses on `main`, with
+  uncommitted `.nix`/`infra/` changes, and with a plan of another
+  generated config or older than 30 minutes. `up` keeps the first two
+  gates.
 - Flow: PR, `plan` summarised in the PR in plain words with the monthly
   cost change, the owner applies from the branch and commits
   `facts.json`, merge. A change that needs new facts never merges
