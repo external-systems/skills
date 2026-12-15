@@ -69,6 +69,15 @@ pkgs ships it; never copy its plumbing into a repo:
 - **Order.** `infra.stacks.<stack>.dependsOn`; the address stack of a
   machine is added by itself. `plan-all`, `up-all` and `down-all`
   follow it.
+- **Edge entries per provider.** A cluster may have one public entry
+  per provider, each with its own public pool; a Service picks its
+  pool. Hetzner: a floating IP. AWS: an IPv6 /80 of the borders'
+  subnet under a subnet reservation (optionally an Elastic IP); AWS
+  has no floating IPv6 and no BGP with instances. tofu creates an
+  entry and never assigns it: floating-ip moves it. A fleet machine
+  with `forwards = true` (a border) has AWS's source/destination check
+  off. By default a pool's Services stay on the nodes of the pool's
+  region (traffic leaving AWS is billed); a Service may opt out.
 - **Images.** Every server boots NixOS: on Hetzner the org image
   (`infra.hcloud.orgImage`, a snapshot per project from `image-upload
   <stack>`), on AWS the official NixOS AMI. See
