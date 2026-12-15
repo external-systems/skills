@@ -33,9 +33,11 @@ pkgs ships it; never copy its plumbing into a repo:
   they cost no extra approval.
 - The repo declares **no terranix input** (pkgs pins it). Its own Nix:
   the stacks and an `infra.*` settings module in `flake-parts/`.
-- Reference: pkgs' docs page "Terranix"
-  (`documentation/docs/terranix.md` in external-systems/pkgs). A
-  missing feature (a backend, a provider quirk) is a pkgs PR.
+- Reference: pkgs' docs pages "Terranix design" (the design and its
+  reasons: read it before changing how stacks, facts, credentials or
+  runners work) and "Terranix" (what is built), in
+  `documentation/docs/` of external-systems/pkgs. A missing feature (a
+  backend, a provider, a provider quirk) is a pkgs PR.
 
 ### Stacks
 
@@ -50,12 +52,27 @@ pkgs ships it; never copy its plumbing into a repo:
   (nixpkgs `terraform-providers.<ns>_<name>`); override with
   `infra.stacks.<stack>.providers`. OpenTofu only, never Terraform.
 - A stack never reaches inside an OS: no provisioners, no `local-exec`,
-  no nixos-anywhere. In a production stack, objects others depend on
-  (floating IPs, DNS zones, SSH key resources) carry `prevent_destroy`;
-  a test stack has none, so one destroy tears it down whole.
-- A machine stack makes its own machines' DNS records from its servers'
-  addresses in the same run: no separate DNS stack, and a record never
-  outlives its address (a reused address would inherit the name).
+  no nixos-anywhere.
+- **Environments.** `infra.stacks.<stack>.environment` (`test`,
+  `mgmt`, `prod`): the stack's state lives under
+  `<prefix>/<environment>/<stack>/` with that environment's IAM user
+  and passphrase, its credentials in the vault
+  `<repo>-<environment>`, its objects in a provider project of that
+  environment. Nothing of `test` can reach another environment.
+- **Two lifecycles.** Production machines set `addressStack` in the
+  fleet: an address stack allocates primary IPs, floating IPs and DNS
+  names once (protected, facts committed); a server stack attaches
+  them by name and writes no facts, so replacing a server commits
+  nothing. **Test stacks keep one lifecycle**: addresses come and go
+  with the servers, a destroy leaves nothing, and their `facts.json`
+  stays in the cycle's worktree, never on `main`.
+- **Order.** `infra.stacks.<stack>.dependsOn`; the address stack of a
+  machine is added by itself. `plan-all`, `up-all` and `down-all`
+  follow it.
+- **Images.** Every server boots NixOS: on Hetzner the org image
+  (`infra.hcloud.orgImage`, a snapshot per project from `image-upload
+  <stack>`), on AWS the official NixOS AMI. See
+  [images.md](images.md).
 
 ### State
 
@@ -63,10 +80,12 @@ pkgs ships it; never copy its plumbing into a repo:
   whole org**, `external-systems-infra-tfstate` (`eu-central-1`), in
   the AWS account `tf-state`, which holds nothing else. Each repo sets
   `bucket`, `region` and `prefix` (the repo name): keys
-  `<prefix>/<stack>/terraform.tfstate`, workspaces `<prefix>/env:`,
+  `<prefix>/<environment>/<stack>/terraform.tfstate` (without an
+  environment: `<prefix>/<stack>/`), workspaces under the same scope,
   OpenTofu's S3 lock file. `endpoint` is for another S3-compatible
   service only.
-- One IAM user per repo (`tofu-state-<repo>`), limited to its prefix:
+- One IAM user per repo and environment (`tofu-state-<repo>-<env>`),
+  limited to `<prefix>/<environment>/`:
   list (with an `s3:prefix` condition), get, put and delete objects;
   read the bucket's versioning and location. No `DeleteObjectVersion`,
   no bucket changes. Its key is the 1Password item `aws-s3-tfstate` in
@@ -75,28 +94,45 @@ pkgs ships it; never copy its plumbing into a repo:
 - Bucket versioning is the history (old versions expire by lifecycle
   rule). Rollback: the owner copies an old version over the current
   object, nobody applying.
-- `state-check` proves it with the repo's own key: versioning on, the
-  prefix lists, a second create-only write is refused. Run it once per
-  new repo and after a policy change.
+- `state-check <stack>` proves it with the key of that stack's
+  environment: versioning on, the prefix lists, a second create-only
+  write is refused. Run it once per new environment and after a policy
+  change.
 - Encryption is on and enforced for state and plans
   (`TF_VAR_state_passphrase`). Losing the passphrase loses the state.
 - `backend = null` (local state) is for experiments only.
 
 ### Facts
 
-A stack that others consume sets `infra.facts`; it becomes one
-non-sensitive output, and `facts <stack>` (run by `apply`) writes it to
-`infra/<stack>/facts.json`, committed. tofu refuses to build it from a
-secret. The repo owns the shape. Consumers read the committed file,
-never state at evaluation time, and never a copy in another repo.
+A stack's `facts` are what a provider assigned and Nix needs at
+evaluation: **addresses and prefixes only, no ids** (a service that
+needs its own id reads the provider's metadata at run time). The
+provider modules set them; they become one non-sensitive output, and
+`facts <stack>` (run by `apply` and `up`) writes
+`infra/<stack>/facts.json`. tofu refuses to build it from a secret.
+Consumers read the file through the join, never state at evaluation
+time, and never a copy in another repo. An address stack's facts are
+committed through a PR; a test stack's never reach `main`. They cannot
+be DNS names: clanServices renders them into WireGuard, firewall and
+routing config and refuses hostnames.
 
 ### Secrets
 
 The org rule ([secrets.md](secrets.md)), plus:
 
-- A **1Password vault per repo**, named like the repo, in the owner's
-  personal account. `infra/.env.schema` holds `op://` references only
-  (a stack may have its own `infra/<stack>/.env.schema`).
+- A **1Password vault per repo and environment**,
+  `<repo>-<environment>`, in the owner's personal account.
+  `infra/_env/<environment>/.env.schema` holds that environment's
+  state credentials; each `infra/<stack>/.env.schema` imports it and
+  adds its provider credentials. `op://` references only.
+- **One rule for every provider: a key or token in 1Password.** No IAM
+  roles, no OIDC, no cloud identity on machines.
+- One schema, two readers: `@initOp(token=$OP_TOKEN,
+  allowAppAuth=true, ...)` with `OP_TOKEN` empty on a laptop (the
+  desktop app approves each command) and set on a runner (a service
+  account that reads one vault). A service account's vault access is
+  fixed when it is made. The vault of a management cluster's own
+  stacks is read from a dev machine only.
 - Every tofu run happens inside `varlock run`: credentials exist only
   in that process and are redacted from its output.
 - `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` belong to the state
@@ -130,21 +166,27 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
   uncommitted `.nix`/`infra/` changes, and with a plan of another
   generated config or older than 30 minutes. `up` keeps the first two
   gates.
-- Flow: PR, `plan` summarised in the PR in plain words with the monthly
-  cost change, the owner applies from the branch and commits
-  `facts.json`, merge. A change that needs new facts never merges
-  before its apply.
-- CI stays the org `nix flake check` (`pages: false` on a private
-  repo); no plan or apply in CI until a scoped 1Password service
-  account exists.
+- Flow for a production stack: PR, `plan` summarised in the PR in
+  plain words with the monthly cost change, merge, then the apply from
+  `main` (`main` is the desired state). An address stack's new
+  `facts.json` goes to `main` through its own PR; a runner never
+  pushes to `main`. Flow for a test stack: a test cycle from the
+  branch.
+- Runners: the same command everywhere (`nix run .#tofu-<stack> --
+  --<verb>`). Today a dev machine; later Argo Workflows on the
+  management cluster (plans, applies, drift detection, test cycles)
+  and tofu-controller only for stacks nothing reads facts from. GitHub
+  Actions stays the org `nix flake check` (`pages: false` on a private
+  repo). A management cluster never applies its own stacks.
 - The docs keep a cost table; every infra PR updates it.
 
 ### Layout
 
 ```
-infra/.env.schema          op:// references
-infra/<stack>/default.nix  the stack
-infra/<stack>/facts.json   facts, written by apply, committed
+infra/_env/<env>/.env.schema  the environment's state credentials
+infra/<stack>/default.nix  the stack: which provider modules are on
+infra/<stack>/.env.schema  imports its environment, adds provider credentials
+infra/<stack>/facts.json   facts, written by apply (test stacks: never on main)
 flake-parts/infra.nix      infra.state, infra.extraArgs, repo checks
 .tofu/                     gitignored workdirs (config link, encrypted plan)
 .gitignore                 .tofu/, .env, .env.*, !*.env.schema
@@ -192,10 +234,13 @@ reinstall is never drift.
   fleet is the arg `fleet`. org-pkgs `checks.fleet` fails on unknown
   keys, machines the fleet lacks, and stack or provider mismatches.
 - **Resources come from the org provider modules**, not the stack:
-  `infra.hcloud.enable` (servers, floating IPs, firewalls with
-  `firewall.extraRules`, the admin SSH key, facts) and
-  `infra.dns.cloudflare.enable` (the machines' names). Each brings its
-  teardown checks and its CLI (`cli <stack> hcloud|flarectl`). A stack
+  `infra.hcloud.enable` (servers, primary and floating IPs, firewalls
+  with `firewall.extraRules`, the admin SSH key, facts),
+  `infra.aws.enable` (a VPC, spot or on-demand instances, security
+  groups, the key pair, facts) and `infra.dns.cloudflare.enable` (the
+  machines' names). Each machine names its `provider`. Each module
+  brings its teardown checks and its CLI (`cli <stack>
+  hcloud|aws|flarectl`). A stack
   is its modules and its ports; a provider without a module is a pkgs
   PR. Reference: pkgs' docs page "Terranix", "Fleet and provider
   modules".

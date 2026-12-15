@@ -32,7 +32,7 @@ SOPS_AGE_KEY=op(op://Personal/clan-sops-age/credential)
 SOPS_AGE_PUBLIC_KEY="age1..."
 ```
 
-- Pin the plugin version and varlock itself (1.24.0, the first release
+- Pin the plugin version and varlock itself (1.26.0 in org-pkgs; 1.24.0 was the first release
   the 2.0 plugin accepts); bump both together. varlock is an org-pkgs
   package, never `bunx` (a download per run): in a flake
   `org-pkgs.packages.<system>.varlock`; in `devenv.nix`
