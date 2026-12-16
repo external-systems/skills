@@ -344,6 +344,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   workflow_dispatch:
 
@@ -386,9 +387,29 @@ jobs:
 
 | Job | When | Does |
 |---|---|---|
-| `ci / flake-check` | PRs, merge queue, `main` | `nix flake check` with a warm store and eval cache; on `main` also builds `.#documentation` and uploads the Pages artifact |
-| `ci / deploy` | `main`, after the check | deploys the artifact to GitHub Pages |
-| `ci / release` | `main`, after the check | tags and releases `<major>.<minor>.<git rev-list --count HEAD>` |
+| `ci / flake-check` | PRs (not drafts), merge queue, manual runs | `nix flake check`, substituting from attic over the tailnet; in the merge queue it also pushes the new store paths to attic (environment `cache-push`) |
+| `ci / publish` | `main` pushes | one job: finds the passed merge-queue run of the same commit; with attic up it skips the check and only builds `.#documentation` (a cache hit), else it runs the full check; then deploys Pages and tags `<major>.<minor>.<git rev-list --count HEAD>` |
+
+- **Main stays safe** because the merge queue tests the exact commit
+  that lands on `main`; `publish` checks that run exists before it
+  skips anything.
+- **The cache:** attic on euc-hel-0, reached only over the org's
+  Headscale tailnet (clanServices `headscale` and `attic`, D121/D122).
+  Runners join as ephemeral `tag:ci` nodes, which reach attic's port and
+  nothing else. `public` serves public repos; `private` serves private
+  repos and any repo with private inputs. Without the org variables, or
+  when attic is down, jobs fall back to the GitHub Actions cache: slower,
+  never failing.
+- **Settings it needs** (org): variables `HEADSCALE_URL`, `ATTIC_URL`,
+  `ATTIC_PUBLIC_KEYS`; secrets `HEADSCALE_CI_AUTHKEY` (all repos) and
+  `ATTIC_PULL_TOKEN` (repos on `private`); per repo the environment
+  `cache-push` (branches `main` and `gh-readonly-queue/main/*`) with
+  `ATTIC_PUSH_TOKEN`. A new repo needs that environment: copy it with
+  `gh api -X PUT repos/external-systems/<repo>/environments/cache-push`
+  (pkgs `ci.md` has the full commands and where each value comes from).
+- **Drafts** skip the check. A skipped required check counts as
+  passing, which is safe only because the merge queue runs it again;
+  `ready_for_review` runs it when the draft is marked ready.
 
 So `nix flake check` must build the docs (`flakeModules.default` adds
 `documentation`/`slides` as checks), and

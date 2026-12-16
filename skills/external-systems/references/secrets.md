@@ -84,6 +84,21 @@ jq -n --rawfile v SECRET_FILE '{title: "TOOL-PURPOSE", category: "API_CREDENTIAL
   op item create --account my.1password.com --vault Personal
 ```
 
+## GitHub Actions settings
+
+The org's CI secrets are not varlock items: GitHub stores them, and the
+owner sets them (`gh secret set`, `gh variable set`). Where each comes
+from: pkgs `documentation/docs/ci.md`.
+
+- `NIX_APP_PRIVATE_KEY` (+ variable `NIX_APP_CLIENT_ID`): private flake
+  inputs.
+- `HEADSCALE_CI_AUTHKEY`: made on euc-hel-0 (`headscale preauthkeys
+  create --ephemeral --tags tag:ci`), kept in 1Password.
+- `ATTIC_PULL_TOKEN`, and `ATTIC_PUSH_TOKEN` in each repo's `cache-push`
+  environment: clan vars of home's attic server
+  (`clan vars get euc-hel-0 attic-cache-tokens/<token>`), so reading them
+  needs the age key from 1Password.
+
 ## Agents
 
 - Never print a secret: no `op read` to the terminal, no `cat` of a key,
