@@ -128,8 +128,8 @@ characters.
   merge order, monthly cost for infrastructure.
 - **Agents never merge, approve, bypass or deploy** (`clan machines
   update`, `nixos-rebuild`, `tofu apply`): report the command. The
-  owner may allow merging for a repo in the session; agents apply
-  and destroy a test stack named in `AGENTS.md`.
+  owner may allow merging per session. A test stack named in
+  `AGENTS.md`: agents apply, destroy and deploy to it.
 - **A repo with its own gates** says so in its `AGENTS.md`;
   they come on top of these rules.
 

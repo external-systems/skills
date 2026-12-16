@@ -69,6 +69,11 @@ pkgs ships it; never copy its plumbing into a repo:
 - **Order.** `infra.stacks.<stack>.dependsOn`; the address stack of a
   machine is added by itself. `plan-all`, `up-all` and `down-all`
   follow it.
+- **A site's private network.** `infra.hcloud.privateNetwork` (a
+  `range`, a /16 outside `10.0.0.0/8`) makes one Hetzner network per
+  stack with every server attached; on AWS the VPC is it. Each
+  machine's address on it is the fact `privateIpv4`. One lifecycle
+  only so far.
 - **One cluster per site.** A site is one provider plus one network
   zone or region (Hetzner `eu-central`; one AWS region). A cluster
   never spans sites; clusters are joined by Cilium Cluster Mesh over
@@ -82,9 +87,10 @@ pkgs ships it; never copy its plumbing into a repo:
   border) has AWS's source/destination check off.
 - **Direction, not built yet** (pkgs docs, "Terranix design": "Sites
   and clusters", "Static and elastic nodes", "Autoscaling", "Phases").
-  Edge nodes become the spines, borders and NAT64 gateways; managers
-  become private leaves; the fabric runs over each site's private
-  network. Static nodes are clan machines. Elastic nodes are nameless
+  Built: edge nodes hold the only public IPv4 of a cluster and are its
+  spines and borders; managers and workers are leaves with a public
+  IPv6 only. Not built: the fabric over each site's private network,
+  Cluster Mesh, elastic nodes (clanServices D105 to D117). Static nodes are clan machines. Elastic nodes are nameless
   leaves from one image, with no facts and no clan vars, made and
   removed by Karpenter inside the frame a stack built. Do not design
   against this: a new stack or provider module must fit it. Read each
@@ -226,8 +232,9 @@ or a key with home.
 | clan | Everything inside the OS: install (`clan machines install`), `facter.json`, services, vars | Creating or naming provider objects |
 
 Servers boot NixOS from the first boot ([images.md](images.md)); clan
-switches a machine in place (`clan machines update`, the owner's
-command). Server resources ignore `image`, `user_data` and `ssh_keys`,
+switches a machine in place (`clan machines update`). On a test
+stack's machines agents run it themselves, while the stack is up in
+their session; on every other machine it is the owner's command. Server resources ignore `image`, `user_data` and `ssh_keys`,
 so a new image or key never replaces a running server.
 
 ### Intent and facts
