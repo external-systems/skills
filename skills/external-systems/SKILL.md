@@ -62,7 +62,7 @@ How the links work:
 - **Values:** a consumer reads `inputs.secrets.values.hosts.<machine>...`
   and never writes an address, interface or deploy target as a literal.
   home pins the private secrets repo (evaluating machines needs a token
-  that can read it; the devenv shell sets it from `GH_TOKEN` or `gh auth token`). Public
+  that can read it; the devenv shell sets it). Public
   consumers pin not-secrets under the same input name.
 - **Skills reach machines through modules:** `homeModules.agents` calls
   `inputs.skills.lib.mkSkillsTree` with each user's
@@ -93,7 +93,7 @@ Read the linked file or skill when a task touches the standard.
 | Nix code | treefmt (alejandra, deadnix, statix, nixf-diagnose), nesting and quoting rules, `fmt` then `check` | the `nix-style` skill |
 | Docs and slides | Plain Markdown in `documentation/`, built by `flakeModules.docs`, published to Pages by CI | [references/org-docs.md](references/org-docs.md) |
 | VM tests | `vm-tests/*.nix`, never in `checks` or CI, run with `vm-test` on KVM or `--remote` | [references/vm-tests.md](references/vm-tests.md), [references/vm-tests-recipes.md](references/vm-tests-recipes.md) |
-| Builds | euc-hel-0 takes builds automatically; never weaken its SSH | [references/remote-builder.md](references/remote-builder.md) |
+| Builds, cache | euc-hel-0 builds and hosts Headscale and attic (the CI cache); never weaken its SSH | [references/remote-builder.md](references/remote-builder.md) |
 | Python | uv workspace, `flakeModules.python`, ruff and ty | the `uv2nix` skill |
 | Agent skills | Every skill in external-systems/skills, picked per user in home | [references/skills-repo.md](references/skills-repo.md) |
 | Clan fleet | Machines, inventory and vars only in a clan repo; vars generated on a branch | home's `AGENTS.md`, the `clan-core` skill |

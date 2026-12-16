@@ -208,3 +208,19 @@ Re-read these files when behavior may have changed:
 - `~/external-systems/clanServices/services/remote-builder/`
 - `~/external-systems/home/inventory.nix`
 - `~/external-systems/home/documentation/docs/fleet/remote-builder.md`
+
+## Headscale and attic on euc-hel-0
+
+euc-hel-0 also runs the org's Headscale (`https://hs.<domain>`) and the
+attic binary cache (`http://euc-hel-0.tail.<domain>:8080`, on
+`tailscale0` only), from clanServices `headscale` and `attic`
+(home `inventory.nix`, instances `tailnet` and `cache`). GitHub runners
+reach attic as ephemeral `tag:ci` nodes (pkgs `ci.md`). For agents:
+
+- Nodes: `headscale nodes list` on euc-hel-0 (root, through the
+  owner's deploy access; agents only read).
+- Cache health: `curl -sf http://euc-hel-0.tail.<domain>:8080/public/nix-cache-info`
+  from a tailnet machine.
+- The CI key, tokens and public keys are the owner's: never print them.
+  Their names and where they go are in pkgs `documentation/docs/ci.md`
+  and home `documentation/docs/fleet/tailnet-cache.md`.
