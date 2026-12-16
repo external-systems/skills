@@ -69,15 +69,26 @@ pkgs ships it; never copy its plumbing into a repo:
 - **Order.** `infra.stacks.<stack>.dependsOn`; the address stack of a
   machine is added by itself. `plan-all`, `up-all` and `down-all`
   follow it.
-- **Edge entries per provider.** A cluster may have one public entry
-  per provider, each with its own public pool; a Service picks its
-  pool. Hetzner: a floating IP. AWS: an IPv6 /80 of the borders'
-  subnet under a subnet reservation (optionally an Elastic IP); AWS
-  has no floating IPv6 and no BGP with instances. tofu creates an
-  entry and never assigns it: floating-ip moves it. A fleet machine
-  with `forwards = true` (a border) has AWS's source/destination check
-  off. By default a pool's Services stay on the nodes of the pool's
-  region (traffic leaving AWS is billed); a Service may opt out.
+- **One cluster per site.** A site is one provider plus one network
+  zone or region (Hetzner `eu-central`; one AWS region). A cluster
+  never spans sites; clusters are joined by Cilium Cluster Mesh over
+  the fabric, and a Service is local unless marked global. A clan
+  repo's fleet names each machine's cluster.
+- **Edge entries.** Each cluster has one public entry. Hetzner: a
+  floating IP. AWS: an IPv6 /80 of the borders' subnet under a subnet
+  reservation (optionally an Elastic IP); AWS has no floating IPv6 and
+  no BGP with instances. tofu creates an entry and never assigns it:
+  floating-ip moves it. A fleet machine with `forwards = true` (a
+  border) has AWS's source/destination check off.
+- **Direction, not built yet** (pkgs docs, "Terranix design": "Sites
+  and clusters", "Static and elastic nodes", "Autoscaling", "Phases").
+  Edge nodes become the spines, borders and NAT64 gateways; managers
+  become private leaves; the fabric runs over each site's private
+  network. Static nodes are clan machines. Elastic nodes are nameless
+  leaves from one image, with no facts and no clan vars, made and
+  removed by Karpenter inside the frame a stack built. Do not design
+  against this: a new stack or provider module must fit it. Read each
+  section's "Status" line before assuming a part exists.
 - **Images.** Every server boots NixOS: on Hetzner the org image
   (`infra.hcloud.orgImage`, a snapshot per project from `image-upload
   <stack>`), on AWS the official NixOS AMI. See
@@ -214,9 +225,10 @@ or a key with home.
 | OpenTofu | Cloud objects: servers, addresses, firewalls, SSH key resources | Anything inside the OS |
 | clan | Everything inside the OS: install (`clan machines install`), `facter.json`, services, vars | Creating or naming provider objects |
 
-Servers boot the provider's stock image; the owner installs NixOS with
-clan. Server resources ignore `image`, `user_data` and `ssh_keys`, so a
-reinstall is never drift.
+Servers boot NixOS from the first boot ([images.md](images.md)); clan
+switches a machine in place (`clan machines update`, the owner's
+command). Server resources ignore `image`, `user_data` and `ssh_keys`,
+so a new image or key never replaces a running server.
 
 ### Intent and facts
 
