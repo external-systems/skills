@@ -97,7 +97,7 @@ Read the linked file or skill when a task touches the standard.
 | Python | uv workspace, `flakeModules.python`, ruff and ty | the `uv2nix` skill |
 | Agent skills | Every skill in external-systems/skills, picked per user in home | [references/skills-repo.md](references/skills-repo.md) |
 | Clan fleet | Machines, inventory and vars only in a clan repo; vars generated on a branch | home's `AGENTS.md`, the `clan-core` skill |
-| Terranix, infra clans | `flakeModules.terranix` stacks; infra clans add `fleet.nix`, `facts.json` | [references/infra-repos.md](references/infra-repos.md) |
+| Terranix, infra clans, images | `flakeModules.terranix` stacks; infra clans add `fleet.nix`, `facts.json` | [references/infra-repos.md](references/infra-repos.md) |
 
 A new org standard is one row here plus `references/<topic>.md`; a
 whole technology with its own trigger words is its own skill instead.
