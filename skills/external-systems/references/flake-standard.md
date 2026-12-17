@@ -91,7 +91,7 @@ than doing it unasked.
 - **One CI:** `.github/workflows/ci.yml`, copied exactly from the pkgs
   template, calls pkgs `org-ci.yml`. One job, id `ci`, so the required
   check is **`ci / flake-check`** everywhere. Per repo only the `with:`
-  keys change: `major`, `minor`, `private-repos`, `pages`.
+  keys change: `major`, `minor`, `private-repos`, `pages`, `shards`.
 - `flake-check` runs `nix flake check` on PRs, the merge queue and
   `main`. On `main`, `deploy` publishes `.#documentation` to Pages
   (`<repo>.external.systems`) and `release` tags
@@ -387,12 +387,15 @@ jobs:
 
 | Job | When | Does |
 |---|---|---|
-| `ci / flake-check` | PRs (not drafts), merge queue, manual runs | `nix flake check`, substituting from attic over the tailnet; in the merge queue it also pushes the new store paths to attic (environment `cache-push`) |
-| `ci / publish` | `main` pushes | one job: finds the passed merge-queue run of the same commit; with attic up it skips the check and only builds `.#documentation` (a cache hit), else it runs the full check; then deploys Pages and tags `<major>.<minor>.<git rev-list --count HEAD>` |
+| `ci / flake-check` | PRs (not drafts), merge queue, manual runs | `nix flake check`, substituting from attic over the tailnet. In the merge queue it reuses a passed PR run of the identical git tree (the PR was up to date with `main`); otherwise it runs the check and pushes the new store paths to attic (environment `cache-push`). With `shards: N` it runs as N jobs `ci / flake-shard <n>` and a gate job carries the name |
+| `ci / queue` | `main` pushes | finds the passed merge-queue run of the commit and whether it built or reused |
+| `ci / publish` | `main` pushes | with that run and attic up, no check: builds `.#documentation`, deploys Pages, tags `<major>.<minor>.<git rev-list --count HEAD>`; else runs the full check first. Saves the fetcher cache (`~/.cache/nix`) when the locks change |
+| `ci / cache-fill` | `main` pushes, when the queue reused a PR check | runs the check on `main` and pushes it to attic (never blocks a merge) |
 
-- **Main stays safe** because the merge queue tests the exact commit
-  that lands on `main`; `publish` checks that run exists before it
-  skips anything.
+- **Main stays safe:** every commit on `main` has a tree that passed
+  `nix flake check`, in the queue or in a PR run of the identical tree
+  (a tree id covers every file, `flake.lock` and the workflow included).
+  `publish` checks the queue's run exists before it skips anything.
 - **The cache:** attic on euc-hel-0, reached only over the org's
   Headscale tailnet (clanServices `headscale` and `attic`, D121/D122).
   Runners join as ephemeral `tag:ci` nodes, which reach attic's port and
@@ -408,8 +411,12 @@ jobs:
   `gh api -X PUT repos/external-systems/<repo>/environments/cache-push`
   (pkgs `ci.md` has the full commands and where each value comes from).
 - **Drafts** skip the check. A skipped required check counts as
-  passing, which is safe only because the merge queue runs it again;
-  `ready_for_review` runs it when the draft is marked ready.
+  passing, which is safe only because the merge queue checks again: it
+  reuses a PR run only when that run's `nix flake check` step itself
+  passed, never a draft's skipped one. `ready_for_review` runs it when
+  the draft is marked ready.
+- **Keep a PR up to date with `main`** before it enters the queue: then
+  the queue reuses its check (about a minute) instead of a full run.
 
 So `nix flake check` must build the docs (`flakeModules.default` adds
 `documentation`/`slides` as checks), and

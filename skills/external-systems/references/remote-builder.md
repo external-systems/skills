@@ -218,26 +218,39 @@ clanServices `headscale` and `attic` (home `inventory.nix`, instances
 `tailnet` and `cache`).
 
 - **Who is on the tailnet:** euc-hel-0 (`tag:cache`), every `pc`
-  machine (user nodes, shared key var `headscale-tailnet-authkey`), and
-  GitHub runners as ephemeral `tag:ci` nodes that reach attic's port
-  only (pkgs `ci.md`).
+  machine (user nodes, shared key var `headscale-tailnet-authkey`),
+  GitHub runners as ephemeral `tag:ci` nodes, and infrastructure's
+  terranix machines as ephemeral `tag:infra-test` nodes (key in
+  1Password `infrastructure-test`, item `headscale-authkey`); both
+  tags reach attic's port only (clanServices D121, D126). An ephemeral
+  node offline for 30 min is deleted.
 - **DNS:** split (clanServices D123): only `tail.<org>` goes to
   MagicDNS; PCs keep their LAN's DNS.
-- **Who pulls:** CI, the PCs and euc-hel-0 itself (its remote builds
-  reuse what CI built), from `private` and `public` with the shared
-  pull token (var `attic-cache-pull`). Nix tries cache.nixos.org first
-  and gives up on attic after 5 s.
-- **Who pushes:** merge-queue CI runs only. PCs, agents and the remote
-  builder never push: an attic push is trusted as-is (Nix cannot check
-  that an input-addressed path matches its derivation), and CI
-  substitutes from attic, so a poisoned path could turn a check green
-  without running it. euc-hel-0's builds stay in its own store and reach
-  the PC that asked through the remote-builder connection.
+- **Caches:** `public` and `private` hold what CI built; `dev` holds
+  what the dev machines built (clanServices D127).
+- **Who pulls:** CI from `public` (and `private` for private repos);
+  the PCs and euc-hel-0 from all three. Nix gives up on attic after 5 s.
+- **Who pushes:**
+  - `public`/`private`: CI only: merge-queue runs that ran the check,
+    and `main`'s `cache-fill` when the queue reused a PR check. PR runs
+    never push.
+  - `dev`: the PCs and euc-hel-0, by `attic-cache-watch-store` (every
+    new store path; on euc-hel-0 that is every remote build, so one PC's
+    remote build reaches the others). PC token: shared var
+    `attic-cache-push`; euc-hel-0 mints its own.
+  - CI never reads `dev`, and no CI token can: euc-hel-0 is a trusted
+    builder, so any PC or agent can put any path into its store, and an
+    attic push is trusted as-is (Nix cannot check an input-addressed
+    path against its derivation). If CI read it, a poisoned path could
+    turn a check green. The flow is one way: CI to dev machines.
 - **Limits:** Headscale faces the internet on 443 and 3478/udp without a
-  proxy; the firewall drops per-source floods (clanServices D124).
-- **Tray:** PCs with KDE run the Tailscale tray; the user who logs in
-  becomes the Tailscale operator (modules
-  `hostSpec.networking.tailscale.operatorFollowsSession`).
+  proxy; the firewall drops per-source floods (clanServices D124), with
+  nftables (an own table) or iptables (`hashlimit`).
+- **The client is self-contained** (clanServices D125): the headscale
+  `client` role brings the tray on a graphical desktop, the session
+  operator rule (the user who logs in becomes the Tailscale operator),
+  UDP GRO forwarding for subnet routers and loose rpfilter. Another
+  fleet joins with clanServices alone; modules has no tailscale module.
 - **Deploying euc-hel-0:** it builds on itself and cannot fetch the
   private `secrets` input: `clan machines update euc-hel-0 --upload-inputs`.
 
