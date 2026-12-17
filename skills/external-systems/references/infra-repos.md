@@ -284,6 +284,33 @@ so a new image or key never replaces a running server.
 | A machine secret a person provides (a provider token a service uses) | Source in 1Password; `vars-from-op` pipes `op read` into `clan vars set <machine> <generator>/<file>` (stdin, so no prompt) |
 | A machine secret clan generates (join tokens, PKI, WireGuard keys) | clan vars only |
 
+### Joining the org tailnet
+
+An infra clan's machines join the org's Headscale (home runs it on
+euc-hel-0, `https://hs.<org>`) with clanServices alone: the `headscale`
+client role is self-contained (clanServices D125), no modules input.
+
+- A client-only instance: `roles.client` with
+  `settings.loginServer = "https://hs.<org>"` (the URL is a public
+  value) and no `server` role. Its shared var
+  `headscale-<instance>-authkey` holds the key.
+- The key: reusable, ephemeral, tagged with the fleet's restricted tag
+  (`tag:infra-test` for infrastructure's test machines), in 1Password
+  (`op://infrastructure-test/headscale-authkey/credential`). Fill the
+  var with `vars-from-op` (stdin), never by hand in a prompt.
+- What the tag reaches is home's choice (`restrictedTags` on the
+  server, clanServices D126): today the attic port (`tag:cache:8080`)
+  and nothing else. The owner's own nodes reach every tagged machine.
+- An ephemeral node offline for 30 min is deleted, and its machine joins
+  again at the next boot: right for test machines that `down` destroys.
+- To pull from attic, add an `attic` client with `tokenFile` from
+  1Password too (a pull token; the infra clan holds no server). Never a
+  push token: only CI pushes `public`/`private`.
+- A new key (90 days): the owner makes it on euc-hel-0
+  (`headscale preauthkeys create --reusable --ephemeral --tags
+  tag:infra-test --expiration 2160h --user 1`) and stores it with a
+  script that prints nothing (`references/secrets.md`).
+
 ### Inputs and merge order
 
 `org-pkgs`, `clan-core`, `clanServices` (following both). clan-core is

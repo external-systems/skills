@@ -98,6 +98,13 @@ from: pkgs `documentation/docs/ci.md`.
   environment: clan vars of home's attic server
   (`clan vars get euc-hel-0 attic-cache-tokens/<token>`), so reading them
   needs the age key from 1Password.
+- Not GitHub settings, same handoff:
+  - the PCs' `dev` cache token: home shared var `attic-cache-push`,
+    filled from `attic-cache-tokens/dev` (euc-hel-0 mints its own);
+  - the infra clans' tailnet key:
+    `op://infrastructure-test/headscale-authkey/credential` (ephemeral,
+    `tag:infra-test`, 90 days), created with `op item create` from piped
+    JSON so the key is never on a command line.
 - Agents cannot move these: Claude Code's permission check refuses a
   command that reads a secret and sends it on (`clan vars get ... | gh
   secret set`), even with the owner's approval. Write a script that
