@@ -98,6 +98,12 @@ from: pkgs `documentation/docs/ci.md`.
   environment: clan vars of home's attic server
   (`clan vars get euc-hel-0 attic-cache-tokens/<token>`), so reading them
   needs the age key from 1Password.
+- Agents cannot move these: Claude Code's permission check refuses a
+  command that reads a secret and sends it on (`clan vars get ... | gh
+  secret set`), even with the owner's approval. Write a script that
+  prints no value and have the owner run it (`! bash <path>`). The
+  owner's `gh` token has `admin:org`, so org-level secrets and variables
+  work from the shell.
 
 ## Agents
 

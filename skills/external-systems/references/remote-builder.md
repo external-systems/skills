@@ -211,16 +211,42 @@ Re-read these files when behavior may have changed:
 
 ## Headscale and attic on euc-hel-0
 
-euc-hel-0 also runs the org's Headscale (`https://hs.<domain>`) and the
-attic binary cache (`http://euc-hel-0.tail.<domain>:8080`, on
-`tailscale0` only), from clanServices `headscale` and `attic`
-(home `inventory.nix`, instances `tailnet` and `cache`). GitHub runners
-reach attic as ephemeral `tag:ci` nodes (pkgs `ci.md`). For agents:
+euc-hel-0 also runs the org's Headscale (`https://hs.<org>`, the
+zone `secrets.domains.org`) and the attic binary cache
+(`http://euc-hel-0.tail.<org>:8080`, on `tailscale0` only), from
+clanServices `headscale` and `attic` (home `inventory.nix`, instances
+`tailnet` and `cache`).
+
+- **Who is on the tailnet:** euc-hel-0 (`tag:cache`), every `pc`
+  machine (user nodes, shared key var `headscale-tailnet-authkey`), and
+  GitHub runners as ephemeral `tag:ci` nodes that reach attic's port
+  only (pkgs `ci.md`).
+- **DNS:** split (clanServices D123): only `tail.<org>` goes to
+  MagicDNS; PCs keep their LAN's DNS.
+- **Who pulls:** CI, the PCs and euc-hel-0 itself (its remote builds
+  reuse what CI built), from `private` and `public` with the shared
+  pull token (var `attic-cache-pull`). Nix tries cache.nixos.org first
+  and gives up on attic after 5 s.
+- **Who pushes:** merge-queue CI runs only. PCs, agents and the remote
+  builder never push: an attic push is trusted as-is (Nix cannot check
+  that an input-addressed path matches its derivation), and CI
+  substitutes from attic, so a poisoned path could turn a check green
+  without running it. euc-hel-0's builds stay in its own store and reach
+  the PC that asked through the remote-builder connection.
+- **Limits:** Headscale faces the internet on 443 and 3478/udp without a
+  proxy; the firewall drops per-source floods (clanServices D124).
+- **Tray:** PCs with KDE run the Tailscale tray; the user who logs in
+  becomes the Tailscale operator (modules
+  `hostSpec.networking.tailscale.operatorFollowsSession`).
+- **Deploying euc-hel-0:** it builds on itself and cannot fetch the
+  private `secrets` input: `clan machines update euc-hel-0 --upload-inputs`.
+
+For agents:
 
 - Nodes: `headscale nodes list` on euc-hel-0 (root, through the
   owner's deploy access; agents only read).
-- Cache health: `curl -sf http://euc-hel-0.tail.<domain>:8080/public/nix-cache-info`
-  from a tailnet machine.
+- Cache health: `curl -sf http://euc-hel-0.tail.<org>:8080/public/nix-cache-info`
+  from a tailnet machine (any PC or euc-hel-0).
 - The CI key, tokens and public keys are the owner's: never print them.
   Their names and where they go are in pkgs `documentation/docs/ci.md`
   and home `documentation/docs/fleet/tailnet-cache.md`.
