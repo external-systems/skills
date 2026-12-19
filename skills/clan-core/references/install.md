@@ -88,8 +88,32 @@ through 1Password).
 7. **Push** the branch (the `installedAt` commit, and any vars or
    `facter.json` commits) and merge the PR.
 8. The machine has a new SSH host key: `ssh-keygen -R <ip>` before the
-   next connection. Later changes go through `clan machines update <m>`
-   from `main`.
+   next connection. Later changes go through `clan machines update <m>
+   --build-host localhost` from `main` (see below).
+
+## Updating an installed machine
+
+`clan machines update <m>` builds **on the target** unless told
+otherwise. A target has no GitHub token, so fetching a private input
+(the home repo's `secrets`) fails with HTTP 404. Owner rule:
+
+```sh
+clan machines update <m> --build-host localhost
+```
+
+- `--build-host localhost` builds where the command runs (token, local
+  caches, remote builders such as euc-hel-0) and copies the closure.
+  It needs no `--upload-inputs`: with a local build host clan uploads
+  no sources at all (`clan_lib/machines/update.py`: sources are uploaded
+  only when the build host is a `Remote`).
+- `--upload-inputs` is for a **remote** build host: it copies all flake
+  inputs from here instead of letting that host download them.
+- `--specialisation <name>`: switch into a specialisation (the entry
+  the machine is booted in). The default boot entry is updated too.
+- `--target-host root@<ip>` overrides the inventory's deploy target,
+  for example on the LAN.
+- Updates run from `main` (nothing is committed), but only when the
+  owner runs them or allows it in the session.
 
 ## Worked example: beelink (home repo, 2026-12-19)
 
