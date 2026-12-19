@@ -256,6 +256,10 @@ their description):
   datastores, air gap, Cilium/Multus, NixOS/VM tests, k3d labs, and k3k.
 - `openebs` — OpenEBS 4.6.x Kubernetes CSI storage: engines, per-node
   prerequisites, StorageClasses, upgrades, troubleshooting.
+- `topolvm` — TopoLVM v0.43 (`topolvm.io`) node-local LVM volumes:
+  components, Helm values, lvmd device classes (thick and thin) and modes,
+  snapshots, restore and clone on thin pools, NixOS hosts (lvm path,
+  `thin_check`, disko thin pool), small-node tuning, operations.
 - `kubenix` — render Kubernetes manifests with the Nix module system
   (hall/kubenix): typed resources, helm chart inflation, Nix-built OCI
   images + skopeo push, CRDs/typed custom resources, secrets via
