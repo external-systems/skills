@@ -108,8 +108,24 @@ clan machines update <m> --build-host localhost
   only when the build host is a `Remote`).
 - `--upload-inputs` is for a **remote** build host: it copies all flake
   inputs from here instead of letting that host download them.
-- `--specialisation <name>`: switch into a specialisation (the entry
-  the machine is booted in). The default boot entry is updated too.
+- `--specialisation <name>`: switch the running system into that
+  specialisation (use it when the machine is booted in one, so the live
+  switch does not drop it). **It also makes the specialisation the GRUB
+  default**: clan runs the specialisation's `switch-to-configuration`,
+  which writes the boot menu from that system. The top entry then boots
+  the specialisation, and the other entries move under "NixOS - All
+  configurations" → "Configuration N" (Default, and each specialisation).
+  If the machine should boot the default system next time, reset the boot
+  menu afterwards, without touching the running system:
+
+  ```sh
+  ssh root@<ip> /nix/var/nix/profiles/system/bin/switch-to-configuration boot
+  ```
+
+  The top entry is then "NixOS - Default", with the specialisations
+  listed after it. Seen on beelink 2026-12-19: updated with
+  `--specialisation kde`, it rebooted into `kde` (Odoo off) until the
+  reset above.
 - `--target-host root@<ip>` overrides the inventory's deploy target,
   for example on the LAN.
 - Updates run from `main` (nothing is committed), but only when the

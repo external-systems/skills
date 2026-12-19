@@ -757,7 +757,10 @@ truth either way:
   registered in the bootloader **before** live activation, so a failed
   activation still leaves a bootable system (reboot to apply). Use
   `--no-check` to force past switch inhibitors, `--specialisation <name>`
-  to activate a NixOS specialisation instead of the default.
+  to activate a NixOS specialisation instead of the default. That also
+  makes the specialisation the GRUB default until the next normal switch
+  (reset: `/nix/var/nix/profiles/system/bin/switch-to-configuration boot`
+  on the machine; [references/install.md](references/install.md)).
 
 `clan.core.deployment.requireExplicitUpdate = true;` (set in
 `flake-parts/nixosModules/clan.nix` in the home repo) excludes a machine
