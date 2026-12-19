@@ -769,6 +769,14 @@ from `clan machines update` **with no machine argument** — so a stray
 (disko), installs, bootstraps vars; after that, updates flow through the
 chosen style.
 
+**Owner rules for every install:** pass `--build-on local` (the build
+then uses the local caches and remote builders), and run it from a PR
+worktree, never `main` (install commits). A physical machine on the USB
+installer gets `--phases disko,install` (no reboot back into the stick),
+then a power off. Details, what install commits (vars, `facter.json`,
+`installedAt`) and the full procedure:
+[references/install.md](references/install.md).
+
 ## The clan CLI
 
 The CLI is the fleet's control plane. It needs `CLAN_DIR` pointing at the
@@ -784,7 +792,7 @@ Top-level commands (registry in `pkgs/clan-cli/clan_cli/cli.py`):
 | `clan init <name>` | scaffold a new clan (replaces the removed `clan flakes create`; interactive; new clans get the age backend, `p2p-ssh-iroh`, sshd/users/inventory instances) |
 | `clan machines list / create / delete` | machine registry ops (`machines create <name> --tags ... --target-address ...`) |
 | `clan machines update <machine>` | SSH deploy (bootloader-registered, `--no-check`, `--specialisation`) |
-| `clan machines install <machine>` | first-time install (disko + vars bootstrap) |
+| `clan machines install <machine>` | first-time install (disko + vars bootstrap); commits to the current branch, see [references/install.md](references/install.md) |
 | `clan machines build` | build a machine closure (`--no-secrets`, `--no-sandbox`, `--system` since 26.05; `vm` format removed) |
 | `clan machines hardware` | gather `facter.json` reports |
 | `clan machines generations` | list generations (up-to-date check removed on main) |
