@@ -1,6 +1,6 @@
 ---
 name: topolvm
-description: "TopoLVM, the CSI driver topolvm.io for node-local LVM volumes on Kubernetes: components and the LogicalVolume CRD, Helm install, lvmd config (device classes thick and thin, thin pools, overprovision-ratio, spare-gb, lvcreate-option-classes), lvmd as DaemonSet, embedded or systemd, StorageClasses, capacity tracking vs topolvm-scheduler, VolumeSnapshot, restore and clone on thin pools, NixOS hosts (lvm path, thin_check, disko thin pool), small-node tuning, metrics, node removal, uninstall. Load for TopoLVM, topolvm.io, lvmd, LVM CSI or local PV on LVM, thin pool volumes for Kubernetes, or VolumeSnapshot with LVM."
+description: "TopoLVM, the CSI driver topolvm.io for node-local LVM volumes on Kubernetes: components and the LogicalVolume CRD, Helm install, lvmd config (device classes thick and thin, thin pools, overprovision-ratio, spare-gb, lvcreate-option-classes), lvmd as DaemonSet, embedded or systemd, StorageClasses, capacity tracking, kube-scheduler StorageCapacityScoring vs topolvm-scheduler, VolumeSnapshot, restore and clone on thin pools, NixOS hosts (lvm path, thin_check, disko thin pool), small-node tuning, metrics, node removal, uninstall. Load for TopoLVM, topolvm.io, lvmd, LVM CSI or local PV on LVM, thin pool volumes for Kubernetes, or VolumeSnapshot with LVM."
 ---
 
 # topolvm
@@ -42,7 +42,7 @@ disagree.
 |---|---|
 | Running TopoLVM on NixOS hosts (k3s or RKE2 from clanServices): lvm path, thin pools, disko, values | [references/nixos.md](references/nixos.md) |
 | VolumeSnapshot, restore, PVC clone; snapshot CRDs and controller | [references/snapshots.md](references/snapshots.md) |
-| lvmd config fields, lvmd modes in detail, scheduler extender, webhook TLS | [references/configuration.md](references/configuration.md) |
+| lvmd config fields, lvmd modes in detail, scheduler extender, StorageCapacityScoring, webhook TLS | [references/configuration.md](references/configuration.md) |
 | Limitations, node maintenance, uninstall, metrics, troubleshooting | [references/operations.md](references/operations.md) |
 
 ## Components
@@ -81,9 +81,12 @@ helm install --namespace=topolvm-system --create-namespace topolvm topolvm/topol
   deprecated.
 - **Scheduling:** storage capacity tracking is the default
   (`controller.storageCapacityTracking.enabled: true`) and needs nothing
-  else. topolvm-scheduler is the alternative: it also scores nodes by free
-  space, but needs the pod webhook (so cert-manager or own TLS) and a
-  kube-scheduler config change.
+  else. To also score nodes by free space, prefer kube-scheduler's
+  `StorageCapacityScoring` gate (alpha 1.33 to 1.36, on by default from
+  1.37) over topolvm-scheduler, which needs the pod webhook (so
+  cert-manager or own TLS) and a kube-scheduler config change. Thin
+  classes report virtual free space; see
+  [references/configuration.md](references/configuration.md).
 - **Namespace:** a release outside `topolvm-system` must be listed in
   `webhook.podMutatingWebhook.ignoreNamespaces` (circular startup
   otherwise).

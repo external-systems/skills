@@ -81,6 +81,71 @@ handles pods that request the `topolvm.io/capacity` resource, which the pod
 webhook adds. On k3s or RKE2 the kube-scheduler config is a server flag;
 see the `rancher-kubernetes` skill.
 
+## StorageCapacityScoring: scoring without the extender
+
+Stock kube-scheduler can score nodes by free storage itself, so capacity
+tracking plus this gate replaces topolvm-scheduler's one advantage.
+
+| | |
+|---|---|
+| Design | KEP-4049 (kubernetes/enhancements `keps/sig-storage/4049-storage-capacity-scoring-of-nodes-for-dynamic-provisioning`) |
+| Feature gate | `StorageCapacityScoring`, kube-scheduler only. Replaces `VolumeCapacityPriority` (static PVs only) |
+| Stages | alpha 1.33 to 1.36 (off by default), beta 1.37 (on by default) |
+
+How the VolumeBinding plugin uses it (kubernetes `pkg/scheduler/framework/plugins/volumebinding`):
+
+- **Filter (always):** a node passes if a `CSIStorageCapacity` for the
+  PVC's StorageClass and the node's topology has room. It prefers
+  `maximumVolumeSize`, else `capacity` (`binder.go`, `volumeLimit`).
+  Needs `WaitForFirstConsumer` and `CSIDriver.storageCapacity: true`.
+- **Score (with the gate):** `utilization = requested / capacity × 100`,
+  mapped through `VolumeBindingArgs.shape` (`scorer.go`). With no shape set
+  and the gate on, the default is utilization 0 → score 10, 100 → 0
+  (`apis/config/v1/defaults.go`): **prefer the node with the most free
+  space** (room to expand). Invert the points to pack instead. Several
+  StorageClasses in one pod average with equal weight.
+- Only pods whose volumes are **all dynamically provisioned** get this
+  score; any static binding falls back to the static scoring.
+- VolumeBinding's score weight is 1 among the default plugins
+  (TaintToleration 3; NodeAffinity, PodTopologySpread, InterPodAffinity 2):
+  storage nudges placement, it does not override the rest.
+
+With TopoLVM (verified against v0.43.0):
+
+- **Works as-is** with the chart default: `CSIDriver.storageCapacity: true`
+  and the provisioner's `--enable-capacity`
+  (`templates/controller/csidriver.yaml`, `deployment.yaml`). TopoLVM's
+  topology is one node, so the provisioner publishes one
+  `CSIStorageCapacity` per node per StorageClass; `GetCapacity` reads the
+  class's `topolvm.io/device-class`, so thick and thin classes score
+  separately. No extender, webhook or TLS.
+- **Thin classes report virtual free space:**
+  `overprovision-ratio × pool size − sum of thin LV sizes`
+  (`internal/lvmd/command/lvm.go`, `FreeBytes`). The score tracks
+  allocation, not data written (`data_percent`). At ratio 1.0 the
+  scheduler never over-commits; above 1.0 a node can score well while its
+  pool is physically near full, so alert on pool data and metadata use.
+  Thin snapshots are thin LVs too, so they likely count toward allocation.
+- **No `maximumVolumeSize`:** TopoLVM reports total available only. On a
+  thick class whose VG spans several PVs, a volume larger than any single
+  PV's free space may pass the filter and fail to create.
+- **`spare-gb`** (default 10) is already subtracted from what is reported.
+- **Stale numbers:** free space flows node annotation → controller →
+  `CSIStorageCapacity` on a poll, so a burst of PVCs sees the same value
+  and some retry. The extender has the same race (`docs/limitations.md`).
+- **Single node:** nothing to rank; only the filter matters.
+
+Turning it on (k3s or RKE2 before 1.37):
+
+```text
+--kube-scheduler-arg=feature-gates=StorageCapacityScoring=true
+```
+
+The default shape applies without a config file. A custom shape (packing)
+needs a `KubeSchedulerConfiguration` with `VolumeBindingArgs.shape`, passed
+with `--kube-scheduler-arg=config=<path>`. From 1.37 it is on by default.
+Keep `topolvm-scheduler` and the pod webhook off.
+
 ## Webhook TLS
 
 Only with `webhook.podMutatingWebhook.enabled: true`:
