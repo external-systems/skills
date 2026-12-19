@@ -768,9 +768,13 @@ from `clan machines update` **with no machine argument** — so a stray
 `clan machines install <machine>` stays the first-time path: partitions
 (disko), installs, bootstraps vars; after that, updates flow through the
 chosen style.
-What install commits (vars, `facter.json`, `installedAt`), why it never
-runs on `main`, `--build-on local`, and the USB-installer procedure for
-physical machines (`--phases disko,install`, then power off):
+
+**Owner rules for every install:** pass `--build-on local` (the build
+then uses the local caches and remote builders), and run it from a PR
+worktree, never `main` (install commits). A physical machine on the USB
+installer gets `--phases disko,install` (no reboot back into the stick),
+then a power off. Details, what install commits (vars, `facter.json`,
+`installedAt`) and the full procedure:
 [references/install.md](references/install.md).
 
 ## The clan CLI
