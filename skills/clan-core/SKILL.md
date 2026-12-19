@@ -773,7 +773,9 @@ chosen style.
 then uses the local caches and remote builders), and run it from a PR
 worktree, never `main` (install commits). A physical machine on the USB
 installer gets `--phases disko,install` (no reboot back into the stick),
-then a power off. Details, what install commits (vars, `facter.json`,
+then a power off. Updates: `clan machines update <m> --build-host
+localhost` (a target cannot fetch private inputs; `--upload-inputs`
+only for a remote build host). Details, what install commits (vars, `facter.json`,
 `installedAt`) and the full procedure:
 [references/install.md](references/install.md).
 
