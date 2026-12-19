@@ -22,7 +22,7 @@
     # external-systems is the org router: vm-tests, remote-builder,
     # org-docs and skills-repo are its references/.
     core = ["baton-pass" "clan-core" "devenv" "external-systems" "nix-style"];
-    kubernetes = ["envoy-gateway" "kubenix" "openebs" "rancher-kubernetes"];
+    kubernetes = ["envoy-gateway" "kubenix" "openebs" "rancher-kubernetes" "topolvm"];
     networking = ["cilium" "frr" "ifstate"];
     # Building and running the org's flakes, machines and infrastructure;
     # opt-in per user (full carries it through own-all).
