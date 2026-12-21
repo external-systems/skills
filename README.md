@@ -191,7 +191,7 @@ Workflow / behavior skills:
   `skills-repo.md`, plus `secrets.md` (varlock and 1Password) and
   `flake-standard.md`, read only when the task needs them. Its "Org
   standards" table lists every standard in one line each;
-  `checks.router-size` keeps the SKILL.md at 10,000 characters or less.
+  `checks.router-size` keeps the SKILL.md at 15,000 characters or less.
 
 The org ground rules (clones on main, worktrees, no deploys) are not a
 skill: `rules/ground-rules.md` is exported as `lib.groundRules` and goes
