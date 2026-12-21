@@ -209,6 +209,34 @@ Re-read these files when behavior may have changed:
 - `~/external-systems/home/inventory.nix`
 - `~/external-systems/home/documentation/docs/fleet/remote-builder.md`
 
+## GitHub rate limits: gh-prefetch
+
+A source from GitHub (`fetchFromGitHub`, `fetchurl` of a github.com URL)
+is downloaded by curl inside the build sandbox, with no token: Nix's
+`access-tokens` and `netrc-file` cover flake inputs and substituters,
+not these. GitHub limits them per address, so a big archive (a kernel)
+can fail with `curl: (22) ... 429` on a PC and on euc-hel-0 alike.
+
+- attic's `dev` cache (below) holds every path a PC or euc-hel-0 built
+  or fetched, so a source is downloaded once for the org. A 429 hits
+  only a source nobody has yet.
+- Fix: take the source `.drv` from the error (`Cannot build
+  '/nix/store/...-source.drv'`) and run `gh-prefetch <that .drv>` (org
+  shell, pkgs `devenv/gh-prefetch.sh`). It reads the token
+  `github-public-read` through varlock (1Password, Private; one
+  approval), downloads archives over `api.github.com` (an account's
+  limit) and adds the file with `nix store prefetch-file
+  --expected-hash` and the derivation's own hash: a file that does not
+  match is refused. watch-store then pushes it to `dev`. Rebuild (with
+  `--max-jobs 0` the builder gets the path from this store).
+- The token: fine-grained, no repository access, no permissions (it
+  still reads public repositories with an account's limit), with an
+  expiry. It lives only in 1Password: no clan var, no repo schema, never
+  on a machine. A build never uses it by itself.
+- Never retry a 429 in a loop, and never put a token into a build
+  (`NIX_CURL_FLAGS`, `impure-env`): unproven, and it could leak the
+  token to other hosts.
+
 ## Headscale and attic on euc-hel-0
 
 euc-hel-0 also runs the org's Headscale (`https://hs.<org>`, the

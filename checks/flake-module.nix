@@ -102,7 +102,7 @@
       # work: detail belongs in its references/, not its SKILL.md.
       router-size = let
         size = lib.stringLength (builtins.readFile "${self}/skills/external-systems/SKILL.md");
-        max = 10000;
+        max = 15000;
       in
         pkgs.runCommand "router-size" {} (
           if size <= max

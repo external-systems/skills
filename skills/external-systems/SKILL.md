@@ -101,7 +101,7 @@ Read the linked file or skill when a task touches the standard.
 
 A new org standard is one row here plus `references/<topic>.md`; a
 whole technology with its own trigger words is its own skill instead.
-This file stays a router: `checks.router-size` keeps it under 10,000
+This file stays a router: `checks.router-size` keeps it under 15,000
 characters.
 
 ## Changing a repo

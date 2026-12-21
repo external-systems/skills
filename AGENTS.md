@@ -16,7 +16,7 @@ full procedure.
 - `checks/flake-module.nix`: the skill gates (`checks.*`) and the `package-skills` and `skills-drift` apps. No dev partition and no dev inputs: formatting and docs come from org-pkgs.
 - `devenv.yaml` + `devenv.lock` + `devenv.nix`: the dev shell (devenv CLI; the org shell comes from external-systems/pkgs as `org-pkgs/devenv`). There is no flake devShell.
 - `documentation/`: the docs site (`docs/`) and slide deck (`slides/slides.md`), built by `org-pkgs.flakeModules.docs`; `documentation/flake-module.nix` holds the `docs.*` settings.
-- `skills/<name>/SKILL.md`: this repo's skills, with optional `references/` and `runtime.nix`. `skills/external-systems` is the org router: each org standard is a row in its "Org standards" table plus `references/<topic>.md`, not a separate skill; `checks.router-size` keeps its SKILL.md at 10,000 characters or less.
+- `skills/<name>/SKILL.md`: this repo's skills, with optional `references/` and `runtime.nix`. `skills/external-systems` is the org router: each org standard is a row in its "Org standards" table plus `references/<topic>.md`, not a separate skill; `checks.router-size` keeps its SKILL.md at 15,000 characters or less.
 - `rules/ground-rules.md`: the org ground rules, exported as `lib.groundRules` for every agent's system prompt (modules `homeModules.agents`); `checks.ground-rules-size` caps it at 2000 characters.
 
 ## Consumers
