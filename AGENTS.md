@@ -38,4 +38,4 @@ full procedure.
 - `SKILL.md` frontmatter: `name` equals the directory name, `description` is always double-quoted, and name, description and H1 contain no angle-bracket markup.
 - A skill that ships scripts (`.py .sh .js .mjs .ts`) needs a runtime entry. Use `{}` when it needs nothing beyond coreutils.
 - Keep the README's "Current skills" list and group tables in step with `flake-module.nix`.
-- Work on a branch and open a PR. Never push to `main`. Agents never deploy machines (`nixos-rebuild`, `clan machines update`); report the command for the human instead.
+- Work on a branch and open a PR. Never push to `main`. Push with `push`, never bare `git push`: the check is local (the `pre-push` hook runs `check`; GitHub Actions checks nothing) and `push` posts the status `local / flake-check` a merge needs. Agents never deploy machines (`nixos-rebuild`, `clan machines update`); report the command for the human instead.

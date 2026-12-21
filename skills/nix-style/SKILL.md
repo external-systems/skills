@@ -31,7 +31,7 @@ deck are the external-systems skill's `references/org-docs.md`.
   the `clan-core` skill.
 - Never reach for `--impure`, `--no-sandbox`, `sandbox = false`, or
   `builtins.readFile /etc/...` to make something build. Impurity hides
-  bugs, breaks FlakeHub Cache reproducibility, and fails on CI. If
+  bugs, breaks FlakeHub Cache reproducibility, and fails on other machines. If
   something needs the outside world, make it an input (a flake input, a
   store path, a test fixture) instead.
 
@@ -271,7 +271,8 @@ bare `nix fmt` there makes alejandra read empty stdin and exit 1.
 
 ### Enforcement
 
-What CI automates (`checks.treefmt`, built by `nix flake check`):
+What `check` automates (`checks.treefmt`, built by `nix flake check`;
+in org repos it runs in the `pre-push` hook, not in GitHub Actions):
 
 | Tool | Catches |
 |---|---|
@@ -309,14 +310,14 @@ source by hand. The rules you will meet:
 
 Run it on its own with
 `nix run nixpkgs#nixf-diagnose -- $(git ls-files '*.nix')`. Treat an
-editor squiggle in a `.nix` file as a CI failure waiting to happen.
+editor squiggle in a `.nix` file as a failed `check` waiting to happen.
 nixd reads its settings from the repo's `.vscode/settings.json` (the
 `external-systems` skill has the file); `diagnostic.suppress` there must stay empty, so the
-editor and CI agree.
+editor and `check` agree.
 
 ### Agent-enforced conventions
 
-What is convention the agent must enforce itself (CI cannot see it):
+What is convention the agent must enforce itself (no linter sees it):
 
 - quoting rule — no quotes on identifier keys
 - 2+-member nesting (statix needs 3+ adjacent repeats)

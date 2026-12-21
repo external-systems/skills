@@ -92,12 +92,6 @@ from: pkgs `documentation/docs/ci.md`.
 
 - `NIX_APP_PRIVATE_KEY` (+ variable `NIX_APP_CLIENT_ID`): private flake
   inputs.
-- `HEADSCALE_CI_AUTHKEY`: made on euc-hel-0 (`headscale preauthkeys
-  create --ephemeral --tags tag:ci`), kept in 1Password.
-- `ATTIC_PULL_TOKEN`, and `ATTIC_PUSH_TOKEN` in each repo's `cache-push`
-  environment: clan vars of home's attic server
-  (`clan vars get euc-hel-0 attic-cache-tokens/<token>`), so reading them
-  needs the age key from 1Password.
 - Not GitHub settings, same handoff:
   - the PCs' `dev` cache token: home shared var `attic-cache-push`,
     filled from `attic-cache-tokens/dev` (euc-hel-0 mints its own);

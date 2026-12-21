@@ -87,7 +87,7 @@ Read the linked file or skill when a task touches the standard.
 
 | Standard | The rule | Detail |
 |---|---|---|
-| Repo shape | One `org-pkgs` input, `flakeModules.default`, devenv shell, git hooks, org CI, ruleset, docs, `AGENTS.md` | [references/flake-standard.md](references/flake-standard.md) |
+| Repo shape, the gate | One `org-pkgs` input, `flakeModules.default`, devenv shell, docs, `AGENTS.md`. Checks are local: hooks (`fmt` on commit, `check` on push) and `push`; CI only publishes on `main` | [references/flake-standard.md](references/flake-standard.md) |
 | Secrets | Tooling secrets live in 1Password and load through varlock (`.env.schema` committed, no `.env` values); machine secrets are clan vars | [references/secrets.md](references/secrets.md) |
 | Git and PRs | Clones on `main`, one worktree per branch, squash PRs, upstream merges first | the ground rules, "Changing a repo" and "Merge order" below |
 | Nix code | treefmt (alejandra, deadnix, statix, nixf-diagnose), nesting and quoting rules, `fmt` then `check` | the `nix-style` skill |
@@ -109,21 +109,25 @@ characters.
 - **Never push to `main`.** Every change is a branch in its own
   worktree (the ground rules) and a PR in the repo that owns it. One concern per PR, one PR per repo.
 - **Before pushing:** `git add -A` (Nix only sees tracked files),
-  `fmt`, `check`, and build what you touched. `check`
+  `fmt`, `check`, and build what you touched. Then `push`, never bare
+  `git push`: the check is local (the `pre-push` hook), GitHub Actions
+  checks nothing, and `push` posts the status the merge needs
+  ([references/flake-standard.md](references/flake-standard.md), "The
+  local gate"). `check`
   (`nix run .#flake-check`) also fails on dangerous evaluation warnings
   (`evalWarnings.deny`).
 - **GitHub from the shell:** read settings with
   `gh api repos/external-systems/<repo> --jq '<fields>'` (`gh repo view`
-  lacks some). On the private
-  `secrets` repo the token cannot read a PR's `statusCheckRollup`; read
-  CI with `gh run list -b <branch> --json status,conclusion`.
+  lacks some). The gate is the commit
+  status `local / flake-check`: `gh api
+  repos/external-systems/<repo>/commits/<sha>/status`.
 - **Private inputs outside devenv**: Nix gets a 404 without a token;
   for one command, `NIX_CONFIG="access-tokens = github.com=$(gh auth token)"`.
 - **Commits:** imperative subject naming the change, body says why. The
   PR is squash-merged and its title becomes the commit on `main`: make
   it a good one.
 - **PR description:** What (file by file where it helps), Why, Checks
-  (commands and results; what could not run, so CI covers it), plus what
+  (commands and results; what could not run: nothing else will run it), plus what
   the reviewer must know: behaviour or URL changes, lock-size changes,
   merge order, monthly cost for infrastructure.
 - **Agents never merge, approve, bypass or deploy** (`clan machines
