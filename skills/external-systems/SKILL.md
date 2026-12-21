@@ -66,7 +66,8 @@ How the links work:
   consumers pin not-secrets under the same input name.
 - **Skills reach machines through modules:** `homeModules.agents` calls
   `inputs.skills.lib.mkSkillsTree` with each user's
-  `homeSpec.agents.skills.{preset,extraSources}`.
+  `homeSpec.agents.skills.{preset,extraSources}`. home's own `skills`
+  input decides the revision (`modules.inputs.skills.follows`).
 
 ## Where a change goes
 
@@ -93,7 +94,7 @@ Read the linked file or skill when a task touches the standard.
 | Nix code | treefmt (alejandra, deadnix, statix, nixf-diagnose), nesting and quoting rules, `fmt` then `check` | the `nix-style` skill |
 | Docs and slides | Plain Markdown in `documentation/`, built by `flakeModules.docs`, published to Pages by CI | [references/org-docs.md](references/org-docs.md) |
 | VM tests | `vm-tests/*.nix`, never in `checks` or CI, run with `vm-test` on KVM or `--remote` | [references/vm-tests.md](references/vm-tests.md), [references/vm-tests-recipes.md](references/vm-tests-recipes.md) |
-| Builds, cache | euc-hel-0 builds and hosts Headscale and attic (the CI cache); never weaken its SSH | [references/remote-builder.md](references/remote-builder.md) |
+| Builds, cache | euc-hel-0 builds and hosts Headscale and attic (the dev machines' cache); never weaken its SSH | [references/remote-builder.md](references/remote-builder.md) |
 | Python | uv workspace, `flakeModules.python`, ruff and ty | the `uv2nix` skill |
 | Agent skills | Every skill in external-systems/skills, picked per user in home | [references/skills-repo.md](references/skills-repo.md) |
 | Clan repos | Machines, vars in a clan repo; `deploy`, tools from pkgs | [references/clan-repos.md](references/clan-repos.md), `clan-core` |
@@ -145,8 +146,11 @@ upstream merges. Say the order in every PR of a cross-repo change.
 1. **pkgs.** Consumers run `nix flake update org-pkgs`, then `sync-locks`
    in the same commit.
 2. **not-secrets, then secrets** (`nix flake update not-secrets`).
-3. **skills, then modules** (`nix flake update skills`).
-4. **home last:** `nix flake update modules secrets` (and `org-pkgs`).
+3. **modules** (its own changes only; it needs no bump for a skills
+   change).
+4. **home last:** `nix flake update modules secrets skills` (and
+   `org-pkgs`). home pins `skills` itself and modules follows it, so a
+   skills change is one `nix flake update skills` in home.
 
 clanServices and the standalone repos consume pkgs only. To test before the
 upstream merges:

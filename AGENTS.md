@@ -22,7 +22,7 @@ full procedure.
 ## Consumers
 - external-systems/modules (`flake-parts/homeModules/agents/agents.nix`): `homeModules.agents` calls `mkSkillsTree` and `mkSkillsRuntime` with `homeSpec.agents.skills.{preset,extraSources}` and links the tree into pi (`~/.agents/skills`), kimi-code (`~/.kimi-code/skills`), claude-code (`~/.claude/skills`) and opencode.
 - external-systems/home: per-user profiles set `preset` and `extraSources`.
-- Changes reach machines only after `nix flake update skills` in the consumer and a human-run deploy.
+- Changes reach machines only after `nix flake update skills` in external-systems/home and a deploy. home has its own `skills` input and modules follows it (`modules.inputs.skills.follows`), so modules needs no bump; its own lock only serves its checks.
 
 ## Tool loop
 - `git add` new files before any `nix` command. Nix evaluates the git tree, so untracked files do not exist for it.

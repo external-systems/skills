@@ -316,9 +316,8 @@ client role is self-contained (clanServices D125), no modules input.
   and nothing else. The owner's own nodes reach every tagged machine.
 - An ephemeral node offline for 30 min is deleted, and its machine joins
   again at the next boot: right for test machines that `down` destroys.
-- To pull from attic, add an `attic` client with `tokenFile` from
-  1Password too (a pull token; the infra clan holds no server). Never a
-  push token.
+- attic holds only the `dev` cache, which only the dev machines read
+  and push: an infra clan's machines do not pull from it.
 - A new key (90 days): the owner makes it on euc-hel-0
   (`headscale preauthkeys create --reusable --ephemeral --tags
   tag:infra-test --expiration 2160h --user 1`) and stores it with a

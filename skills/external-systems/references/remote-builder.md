@@ -247,30 +247,26 @@ clanServices `headscale` and `attic` (home `inventory.nix`, instances
 
 - **Who is on the tailnet:** euc-hel-0 (`tag:cache`), every `pc`
   machine (user nodes, shared key var `headscale-tailnet-authkey`),
-  GitHub runners as ephemeral `tag:ci` nodes, and infrastructure's
+  and infrastructure's
   terranix machines as ephemeral `tag:infra-test` nodes (key in
-  1Password `infrastructure-test`, item `headscale-authkey`); both
-  tags reach attic's port only (clanServices D121, D126). An ephemeral
+  1Password `infrastructure-test`, item `headscale-authkey`); that
+  tag reaches attic's port only (clanServices D126). No GitHub runner
+  joins: CI left the tailnet (`ci.enable = false`). An ephemeral
   node offline for 30 min is deleted.
 - **DNS:** split (clanServices D123): only `tail.<org>` goes to
   MagicDNS; PCs keep their LAN's DNS.
-- **Caches:** `public` and `private` hold what CI built; `dev` holds
-  what the dev machines built (clanServices D127).
-- **Who pulls:** CI from `public` (and `private` for private repos);
-  the PCs and euc-hel-0 from all three. Nix gives up on attic after 5 s.
-- **Who pushes:**
-  - `public`/`private`: CI only: merge-queue runs that ran the check,
-    and `main`'s `cache-fill` when the queue reused a PR check. PR runs
-    never push.
-  - `dev`: the PCs and euc-hel-0, by `attic-cache-watch-store` (every
-    new store path; on euc-hel-0 that is every remote build, so one PC's
-    remote build reaches the others). PC token: shared var
-    `attic-cache-push`; euc-hel-0 mints its own.
-  - CI never reads `dev`, and no CI token can: euc-hel-0 is a trusted
-    builder, so any PC or agent can put any path into its store, and an
-    attic push is trusted as-is (Nix cannot check an input-addressed
-    path against its derivation). If CI read it, a poisoned path could
-    turn a check green. The flow is one way: CI to dev machines.
+- **Cache:** one, `dev`: what the dev machines built (clanServices
+  D127). The `public` and `private` caches CI filled are gone, with
+  the CI tokens (CI checks nothing and uses no cache).
+- **Who pulls and pushes:** the PCs and euc-hel-0, by
+  `attic-cache-watch-store` (every new store path; on euc-hel-0 that
+  is every remote build, so one PC's remote build reaches the others).
+  PC token: shared var `attic-cache-push`; euc-hel-0 mints its own.
+  Nix gives up on attic after 5 s.
+- **Trust:** euc-hel-0 is a trusted builder, so any PC or agent can
+  put any path into its store, and an attic push is trusted as-is (Nix
+  cannot check an input-addressed path against its derivation). Only
+  the dev machines read `dev`; nothing that must not trust them may.
 - **Limits:** Headscale faces the internet on 443 and 3478/udp without a
   proxy; the firewall drops per-source floods (clanServices D124), with
   nftables (an own table) or iptables (`hashlimit`).

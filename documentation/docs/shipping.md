@@ -18,8 +18,9 @@ external-systems/home        per-user profiles pick their skills
    `skills/<name>/runtime.nix`).
 4. `check-skills`, `fmt`, `check`, then open a PR.
 
-Changes reach machines after `nix flake update skills` in the consumer and
-a human-run deploy. The external-systems skill's `references/skills-repo.md` has the full
+Changes reach machines after `nix flake update skills` in
+external-systems/home and a deploy. modules follows home's `skills`
+input, so it needs no bump. The external-systems skill's `references/skills-repo.md` has the full
 procedure.
 
 ## claude.ai account skills

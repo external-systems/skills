@@ -132,8 +132,10 @@ homeSpec.agents.skills = {
 ```
 
 Each user lists their own picks, so netsa and matt can differ. Then run
-`nix flake update skills` in modules and home, in the same PRs or as
-follow-ups. Deployment is the owner's job: report the command
+`nix flake update skills` in home only: home pins `skills` and modules
+follows it (`modules.inputs.skills.follows = "skills"`), so modules
+needs no bump. modules' own lock serves only its checks; bump it when
+those should see a newer skills API. Deployment is the owner's job: report the command
 (`sudo nixos-rebuild switch --flake .#<host>` or `clan machines update`)
 and never run it.
 
