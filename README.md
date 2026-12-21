@@ -148,8 +148,9 @@ clear first paragraph and skim-friendly sections.
 3. Add its name to one `ownGroups` entry in `flake-module.nix`
    (`checks.own-skills-grouped` fails otherwise), then `git add` it.
    If the skill ships scripts,
-   add a `runtime.nix` (or a `runtime/default.nix` entry). Consumers pick it up on their
-   next `nix flake update skills` and deploy.
+   add a `runtime.nix` (or a `runtime/default.nix` entry). Machines pick it up on home's
+   next `nix flake update skills` and deploy (modules follows home's
+   `skills` input and needs no bump).
 
 ## Adding skills from an external source
 
