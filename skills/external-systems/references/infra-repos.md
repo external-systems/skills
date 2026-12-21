@@ -65,7 +65,12 @@ pkgs ships it; never copy its plumbing into a repo:
   them by name and writes no facts, so replacing a server commits
   nothing. **Test stacks keep one lifecycle**: addresses come and go
   with the servers, a destroy leaves nothing, and their `facts.json`
-  stays in the cycle's worktree, never on `main`.
+  stays in the cycle's worktree, never on `main`. **Own addresses in
+  one stack** (a small static production stack, hetzner-infrastructure):
+  `addressStack` = the machine's own `stack`; the primary IPs stay
+  objects of their own, `infra.hcloud.deleteProtection.enable` protects
+  everything, and the apply plus its `facts.json` land on the change's
+  own PR branch.
 - **Order.** `infra.stacks.<stack>.dependsOn`; the address stack of a
   machine is added by itself. `plan-all`, `up-all` and `down-all`
   follow it.
@@ -169,8 +174,12 @@ The org rule ([secrets.md](secrets.md)), plus:
   accounts of their own, never `tf-state`.
 - A provider token is project-wide on Hetzner: a token a machine holds
   is its own token, in a project that holds only what it may touch.
-- Items are named `<tool>-<purpose>`; the repo's bootstrap guide lists
-  each item, type and field. Agents never create items.
+- Items are named `<tool>-<purpose>`. The repo declares them per
+  environment in `infra.secrets.<environment>` (account, vault, items by
+  kind: passphrase, password, age-key, prompt, secret-prompt,
+  key-pair-prompt); the owner runs `op-bootstrap <environment>`, which
+  makes the missing ones and prints no secret. Agents never create
+  items and never run it.
 
 ### Gates
 
@@ -263,7 +272,11 @@ so a new image or key never replaces a running server.
   keys, machines the fleet lacks, and stack or provider mismatches.
 - **Resources come from the org provider modules**, not the stack:
   `infra.hcloud.enable` (servers, primary and floating IPs, firewalls
-  with `firewall.extraRules`, the admin SSH key, facts),
+  attached by label: `nodes` with `firewall.extraRules`, named ones
+  from the fleet's `stacks.<stack>.firewalls` that machines join with
+  `firewalls`; the admin SSH key; `placementGroup.enable`;
+  `deleteProtection.enable`; the fleet's `storageBoxes` with snapshot
+  plan and sub-accounts, passwords from `TF_VAR_storage_box_*`; facts),
   `infra.aws.enable` (a VPC, spot or on-demand instances, security
   groups, the key pair, facts) and `infra.dns.cloudflare.enable` (the
   machines' names). Each machine names its `provider`. Each module
@@ -327,9 +340,16 @@ clanServices as a fix or `specs/evidence/<date>/`.
 
 ```
 fleet.nix                intent (infra.fleet); schemas and join are org-pkgs'
-inventory.nix            machines and instances from fleet + facts
-modules/<provider>/      NixOS modules a provider tag applies (disko, boot)
-machines/<name>/         facter.json and rare overrides
+keys/<environment>.pub   the admin SSH key per stack environment (public half)
+modules/base.nix         optional: the repo's own base (infra.clan.machineModules)
+machines/<name>/         rare overrides only
 .env.schema              the clan's own secrets (SOPS_AGE_KEY)
 sops/, vars/             this clan's vars
 ```
+
+The clan itself comes from org-pkgs, never written per repo:
+`flakeModules.infra-clan` builds the inventory and machines from the
+fleet and facts (tags, deploy address naming the admin key, the
+provider's NixOS module such as `nixosModules.hcloud-machine`), and
+`org-pkgs/devenv/clan` brings `clan` and `deploy`. Deploys, keys and
+the 1Password agent: [clan-repos.md](clan-repos.md).

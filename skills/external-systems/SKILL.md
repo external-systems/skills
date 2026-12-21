@@ -96,7 +96,7 @@ Read the linked file or skill when a task touches the standard.
 | Builds, cache | euc-hel-0 builds and hosts Headscale and attic (the CI cache); never weaken its SSH | [references/remote-builder.md](references/remote-builder.md) |
 | Python | uv workspace, `flakeModules.python`, ruff and ty | the `uv2nix` skill |
 | Agent skills | Every skill in external-systems/skills, picked per user in home | [references/skills-repo.md](references/skills-repo.md) |
-| Clan fleet | Machines, inventory and vars only in a clan repo; vars generated on a branch | home's `AGENTS.md`, the `clan-core` skill |
+| Clan repos | Machines, vars in a clan repo; `deploy`, tools from pkgs | [references/clan-repos.md](references/clan-repos.md), `clan-core` |
 | Terranix, infra clans, images | `flakeModules.terranix` stacks; infra clans add `fleet.nix`, `facts.json` | [references/infra-repos.md](references/infra-repos.md) |
 
 A new org standard is one row here plus `references/<topic>.md`; a
