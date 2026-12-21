@@ -42,25 +42,29 @@ The sections after this one hold the templates and procedures.
   (scripts `fmt`, `check`, `sync-locks`, `docs-build`, `docs`, `slides`,
   `worktree`; `devenv up` serves docs on :8981, slides on :8982).
   `devenv.nix` adds the repo's own tools. No flake `devShells`.
-- **Git hooks, always.** Every org repo has them, the same way it has
-  the devenv shell: no opt-out. The org shell installs a `pre-commit` hook
-  that runs `nix fmt -- --ci` (cachix/git-hooks.nix through devenv, run by
-  prek). devenv reads inputs only from the repo's own `devenv.yaml`, so
+- **Git hooks, always: they are the gate.** Every org repo has them,
+  the same way it has the devenv shell: no opt-out. The org shell
+  installs `pre-commit` (`nix fmt -- --ci`) and `pre-push` (`check
+  --if-needed`: the full `check`, skipped when the commit's git tree
+  already passed one) (cachix/git-hooks.nix through devenv, run by
+  prek). GitHub Actions checks nothing, so push with `push`, never bare
+  `git push`: it posts the commit status the merge needs ("The local
+  gate" below). devenv reads inputs only from the repo's own `devenv.yaml`, so
   every repo has `git-hooks: {follows: org-pkgs/git-hooks}` there and
   `.pre-commit-config.yaml` in `.gitignore` (the shell writes it as a link
   into the store; without the ignore, `git add -A` commits it).
-  `checks.git-hooks` (`flakeModules.default`) fails CI when either is
+  `checks.git-hooks` (`flakeModules.default`) fails `check` when either is
   missing; without the input the shell does not start. Moving a repo to
   a pkgs with hooks: `nix flake update org-pkgs`, `nix run .#sync-locks`
   (outside the shell, which cannot start yet), then the two lines and
   `devenv shell -- true`. Repo hooks go
   in `devenv.nix` (`git-hooks.hooks.<name>`, `pass_filenames = false`,
-  `stages`) and stay fast; a full `check` is not a hook. Worktrees share
+  `stages`) and stay fast. Worktrees share
   the clone's hooks but each reads its own config: a worktree that never
   entered the shell cannot commit (`config file not found`), so enter it
   once (`worktree new` does). A branch from before its repo had hooks:
-  rebase onto `main`. Hooks are local feedback; CI stays the gate. Never
-  skip them (ground rules).
+  rebase onto `main`. Never
+  skip them (ground rules): nothing else checks the commit.
 - **`.vscode/settings.json`** points nixd at the workspace flake
   (`builtins.getFlake (builtins.toString ./.)`) and nixpkgs with the org
   overlay, with `debug = true;` in `mkFlake`.
@@ -88,25 +92,27 @@ than doing it unasked.
 
 ### CI and ruleset
 
+- **The check is local.** `check` (`nix run .#flake-check`) runs in the
+  `pre-push` hook; GitHub Actions never runs `nix flake check` and
+  nothing runs on a pull request. `push` (the org shell) checks when
+  needed, pushes, and posts the commit status **`local / flake-check`**.
 - **One CI:** `.github/workflows/ci.yml`, copied exactly from the pkgs
-  template, calls pkgs `org-ci.yml`. One job, id `ci`, so the required
-  check is **`ci / flake-check`** everywhere. Per repo only the `with:`
-  keys change: `major`, `minor`, `private-repos`, `pages`, `shards`.
-- `flake-check` runs `nix flake check` on PRs, the merge queue and
-  `main`. On `main`, `deploy` publishes `.#documentation` to Pages
-  (`<repo>.external.systems`) and `release` tags
-  `<major>.<minor>.<git rev-list --count HEAD>`.
+  template, calls pkgs `org-ci.yml` on pushes to `main` only: `deploy`
+  publishes `.#documentation` to Pages (`<repo>.external.systems`) and
+  `release` tags `<major>.<minor>.<git rev-list --count HEAD>`. Per repo
+  only the `with:` keys change: `major`, `minor`, `private-repos`,
+  `pages`.
 - **Change CI only in pkgs.** Never add steps, jobs or workflows in a
-  repo; never `pull_request_target`. Pages: Settings → Pages → Source:
-  GitHub Actions, once.
+  repo; never a `pull_request` or `pull_request_target` trigger. Pages:
+  Settings → Pages → Source: GitHub Actions, once.
 - **Ruleset** `.github/rulesets/default.json` (from the template): PRs
   only, squash only, linear history, signed commits, no force-push or
-  deletion, `ci / flake-check` required, merges through a squash merge
-  queue. GitHub does not read the file: apply it with `gh api` (below).
-  Repo settings: auto-merge and auto-delete of head branches on. GitHub
-  Free: no org rulesets, no rulesets or Pages on private repos.
-  `pages: false` under `with:` keeps a repo's docs unpublished
-  (secrets).
+  deletion, the status `local / flake-check` required, no merge queue:
+  a checked PR merges at once. GitHub does not read the file: apply it
+  with `gh api` (below). Repo settings: auto-delete of head branches on.
+  GitHub Free: no org rulesets, no rulesets or Pages on private repos
+  (there the hook alone is the gate). `pages: false` under `with:` keeps
+  a repo's docs unpublished (secrets).
 
 ## Consuming clanServices
 
@@ -332,6 +338,40 @@ does). Never set `diagnostic.suppress`: nixf findings fail
 Source of truth: external-systems/pkgs `documentation/docs/ci.md` and
 `.github/workflows/org-ci.yml`. Read both before changing CI anywhere.
 
+### The local gate
+
+```
+git add -A && fmt && check    # check remembers the git tree it passed
+git commit                    # pre-commit: fmt
+push                          # pre-push: check --if-needed (already passed);
+                              # git push; status local / flake-check
+gh pr create
+gh pr merge --squash          # only when the owner allowed merging
+```
+
+- **A tree is checked once.** A passed plain `check` (no arguments, the
+  working directory equal to the index) is remembered by git tree id in
+  `<clone>/.git/org-check/`, shared by the clone's worktrees. The commit
+  made from that tree needs no second check.
+- **`push`, never bare `git push`.** The hook gates both, but only
+  `push` posts `local / flake-check`; without it the PR cannot merge. It
+  refuses `main` and always pushes to the branch of the same name.
+- **Run it inside the devenv shell** (`devenv shell -- push`):
+  `org.check.extraCommands` may need the shell's tools.
+- **A dirty working directory** whose `HEAD` tree has no passed check
+  stops the push: commit or stash.
+- **Someone else's branch** (a Dependabot PR, a commit made on
+  github.com): `gh pr checkout <n>` in a worktree, then `push`.
+- **Private repos** have no ruleset: the hook is the whole gate; `push`
+  still posts the status.
+- **No merge queue:** two PRs that pass alone can break `main`
+  together. The next `check` on a branch from `main` shows it; fix it
+  in a new PR.
+- **Reading the gate:** `gh api
+  repos/external-systems/<repo>/commits/<sha>/status --jq '.statuses[] |
+  [.context, .state] | @tsv'`. `gh run list` shows only the publish runs
+  on `main`.
+
 ### The caller
 
 `.github/workflows/ci.yml`, copied exactly from pkgs
@@ -343,9 +383,6 @@ name: ci
 on:
   push:
     branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  merge_group:
   workflow_dispatch:
 
 permissions: {}
@@ -353,19 +390,21 @@ permissions: {}
 jobs:
   ci:
     uses: external-systems/pkgs/.github/workflows/org-ci.yml@main
+    # The union org-ci's jobs need; each job narrows it to its own.
     permissions:
       contents: write
-      actions: write
       pages: write
       id-token: write
     with:
+      # Release w.x.<commits>: bump major for a breaking release (and
+      # reset minor), minor to start a new series.
       major: 0
       minor: 0
     secrets: inherit
 ```
 
-- The job id stays `ci`, so the required check is `ci / flake-check` in
-  every repo and one ruleset fits all of them.
+- The job id stays `ci`, so the jobs are `ci / deploy` and
+  `ci / release` in every repo.
 - `major` / `minor`: w and x in the `w.x.<commits>` release (semver).
   Bump `major` for a breaking release and reset `minor` to 0. Use 0/0
   for a new repo; a repo with existing tags continues its w.x (or starts the next
@@ -380,43 +419,24 @@ jobs:
 - Only those `with:` keys change per repo. Anything else (a new step, a
   build, a deploy target) is a PR to pkgs `org-ci.yml`, never logic in
   the caller or an extra workflow next to it.
-- Triggers are `pull_request`, never `pull_request_target`: fork PRs get
-  no secrets, and untrusted authors fail `flake-check` by design.
+- Triggers are pushes to `main` and manual runs. Never `pull_request` or
+  `pull_request_target`: the workflow holds `contents: write`.
 
 ### What it runs
 
 | Job | When | Does |
 |---|---|---|
-| `ci / flake-check` | PRs (not drafts), merge queue, manual runs | `nix flake check`, substituting from attic over the tailnet. In the merge queue it reuses a passed PR run of the identical git tree (the PR was up to date with `main`); otherwise it runs the check and pushes the new store paths to attic (environment `cache-push`). With `shards: N` it runs as N jobs `ci / flake-shard <n>` and a gate job carries the name |
-| `ci / queue` | `main` pushes | finds the passed merge-queue run of the commit and whether it built or reused |
-| `ci / publish` | `main` pushes | with that run and attic up, no check: builds `.#documentation`, deploys Pages, tags `<major>.<minor>.<git rev-list --count HEAD>`; else runs the full check first. Saves the fetcher cache (`~/.cache/nix`) when the locks change |
-| `ci / cache-fill` | `main` pushes, when the queue reused a PR check | runs the check on `main` and pushes it to attic (never blocks a merge) |
+| `ci / deploy` | `main` pushes, manual runs | builds `.#documentation` and deploys it to Pages. Skipped with `pages: false` |
+| `ci / release` | `main` pushes, manual runs | tags `<major>.<minor>.<git rev-list --count HEAD>` and publishes a GitHub release. No Nix |
 
-- **Main stays safe:** every commit on `main` has a tree that passed
-  `nix flake check`, in the queue or in a PR run of the identical tree
-  (a tree id covers every file, `flake.lock` and the workflow included).
-  `publish` checks the queue's run exists before it skips anything.
-- **The cache:** attic on euc-hel-0, reached only over the org's
-  Headscale tailnet (clanServices `headscale` and `attic`, D121/D122).
-  Runners join as ephemeral `tag:ci` nodes, which reach attic's port and
-  nothing else. `public` serves public repos; `private` serves private
-  repos and any repo with private inputs. Without the org variables, or
-  when attic is down, jobs fall back to the GitHub Actions cache: slower,
-  never failing.
-- **Settings it needs** (org): variables `HEADSCALE_URL`, `ATTIC_URL`,
-  `ATTIC_PUBLIC_KEYS`; secrets `HEADSCALE_CI_AUTHKEY` (all repos) and
-  `ATTIC_PULL_TOKEN` (repos on `private`); per repo the environment
-  `cache-push` (branches `main` and `gh-readonly-queue/main/*`) with
-  `ATTIC_PUSH_TOKEN`. A new repo needs that environment: copy it with
-  `gh api -X PUT repos/external-systems/<repo>/environments/cache-push`
-  (pkgs `ci.md` has the full commands and where each value comes from).
-- **Drafts** skip the check. A skipped required check counts as
-  passing, which is safe only because the merge queue checks again: it
-  reuses a PR run only when that run's `nix flake check` step itself
-  passed, never a draft's skipped one. `ready_for_review` runs it when
-  the draft is marked ready.
-- **Keep a PR up to date with `main`** before it enters the queue: then
-  the queue reuses its check (about a minute) instead of a full run.
+- **No check and no binary cache in CI:** no tailnet, attic or Cachix.
+  The docs build takes everything heavy from `cache.nixos.org`; only the
+  fetcher cache (`~/.cache/nix`) is kept in the GitHub Actions cache.
+- **Attic is the dev cache:** the machines substitute `private`,
+  `public` and `dev` and push every new path to `dev` (watch-store), so
+  a check one machine or agent ran is a cache hit for the next.
+- A broken docs build fails `ci / deploy`; `checks.documentation` in
+  `check` finds it first.
 
 So `nix flake check` must build the docs (`flakeModules.default` adds
 `documentation`/`slides` as checks), and
@@ -427,11 +447,10 @@ So `nix flake check` must build the docs (`flakeModules.default` adds
 `.github/rulesets/default.json`, copied from pkgs
 `templates/default/.github/rulesets/default.json`: squash only, linear
 history, signed commits, no force-push or deletion, PRs with 0 approvals,
-`ci / flake-check` required without strict (up to date) branches,
-a squash `merge_queue`, OrganizationAdmin bypass (`pull_request`).
-The queue runs `ci / flake-check` (`merge_group`) on each PR on top of
-`main` and the PRs ahead of it, so no branch needs updating by hand. GitHub does not read the
-file; apply it once after the CI PR merges (the check must exist first):
+the status `local / flake-check` required without strict (up to date)
+branches, no merge queue, OrganizationAdmin bypass (`pull_request`).
+GitHub does not read the file; the owner applies it (agents never
+change a ruleset):
 
 ```bash
 # new ruleset
@@ -441,26 +460,19 @@ gh api repos/external-systems/<repo>/rulesets --jq '.[] | [.id, .name] | @tsv'
 gh api -X PUT repos/external-systems/<repo>/rulesets/<id> --input .github/rulesets/default.json
 ```
 
-If an existing ruleset already requires a check the new CI no longer
-reports (e.g. `flake-check` from an old `check.yml`), replace it
-*before* merging the CI PR, or the PR cannot merge.
-
-The org is on GitHub Free: no org-level rulesets, and no Pages,
-rulesets or merge queue on private repos.
+The org is on GitHub Free: no org-level rulesets, and no Pages or
+rulesets on private repos.
 
 Repo settings, once per repo:
 
 ```bash
-gh api -X PATCH repos/external-systems/<repo> -F allow_auto_merge=true -F delete_branch_on_merge=true
+gh api -X PATCH repos/external-systems/<repo> -F delete_branch_on_merge=true
 ```
 
-Merging with the queue: `gh pr merge <n> --auto --squash` puts the PR in
-the queue once its checks pass (gh says "The merge strategy for main is
-set by the merge queue"); the queue merges it and GitHub deletes the
-branch. The queue state is only in GraphQL
-(`pullRequest(number: N) { mergeQueueEntry { state position } }`). A
-repo without a queue still needs `gh pr update-branch <n>` when another
-PR merged first, or auto-merge waits forever on "Required to update".
+Merging: `gh pr merge <n> --squash` merges at once when the head commit
+has `local / flake-check`. A PR that says the status is missing was
+pushed with bare `git push` or changed on github.com: run `push` in its
+worktree.
 
 ### Pages
 

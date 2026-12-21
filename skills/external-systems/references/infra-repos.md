@@ -318,7 +318,7 @@ client role is self-contained (clanServices D125), no modules input.
   again at the next boot: right for test machines that `down` destroys.
 - To pull from attic, add an `attic` client with `tokenFile` from
   1Password too (a pull token; the infra clan holds no server). Never a
-  push token: only CI pushes `public`/`private`.
+  push token.
 - A new key (90 days): the owner makes it on euc-hel-0
   (`headscale preauthkeys create --reusable --ephemeral --tags
   tag:infra-test --expiration 2160h --user 1`) and stores it with a
