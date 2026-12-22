@@ -64,7 +64,7 @@ or on the home LAN with an address in that prefix.
 - An admin key's private half lives in 1Password, its public half in
   the repo (`keys/<environment>.pub` in an infra clan; public by
   nature).
-- `infra.clan.adminKeys.<environment>` is one key file or a list:
+- `infra.adminKeys.<environment>` (flakeModules.terranix) is one key file or a list:
   every machine accepts all of them for root (set from the repo at
   each deploy), the deploy address names the first. The key a server
   gets from its provider at first boot only lets the first deploy in.

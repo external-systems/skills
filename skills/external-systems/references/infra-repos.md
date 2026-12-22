@@ -158,6 +158,9 @@ The org rule ([secrets.md](secrets.md)), plus:
   `infra/_env/<environment>/.env.schema` holds that environment's
   state credentials; each `infra/<stack>/.env.schema` imports it and
   adds its provider credentials. `op://` references only.
+- The 1Password plugin is org-pkgs' pinned one, named by path in the
+  schema (`@plugin(../../../.devenv/state/varlock-plugins/1password-plugin)`),
+  never the npm package ([secrets.md](secrets.md)).
 - **One rule for every provider: a key or token in 1Password.** No IAM
   roles, no OIDC, no cloud identity on machines.
 - One schema, two readers: `@initOp(token=$OP_TOKEN,
@@ -312,7 +315,7 @@ so a new image or key never replaces a running server.
 | Secret | Home |
 |---|---|
 | The clan's sops admin age key | 1Password (the repo's vault), loaded for the `clan` command only through the root `.env.schema`; tofu never loads it |
-| The admin SSH key | A 1Password SSH Key item served by the 1Password SSH agent; tofu uploads its public half |
+| The admin SSH key | A 1Password SSH Key item served by the 1Password SSH agent; its public half is `keys/<environment>.pub`, set as `infra.adminKeys.<environment>`: the one source, which the stacks upload for new servers and the machines accept for root. No `TF_VAR_admin_ssh_public_key` in a repo that sets it |
 | A machine secret a person provides (a provider token a service uses) | Source in 1Password; `vars-from-op` pipes `op read` into `clan vars set <machine> <generator>/<file>` (stdin, so no prompt) |
 | A machine secret clan generates (join tokens, PKI, WireGuard keys) | clan vars only |
 
@@ -368,7 +371,7 @@ sops/, vars/             this clan's vars
 The clan itself comes from org-pkgs, never written per repo:
 `flakeModules.infra-clan` builds the inventory and machines from the
 fleet and facts (tags, deploy address naming the admin key, root's
-SSH key from `infra.clan.adminKeys`, the provider's NixOS module such
+SSH key from `infra.adminKeys`, the provider's NixOS module such
 as `nixosModules.hcloud-machine`; it publishes `flake.lib.infra` and
 adds `checks.clan-core-pin`: clan-core must be the one clanServices
 locks), and
