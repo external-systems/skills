@@ -11,15 +11,15 @@ how a clan repo builds, deploys or reaches its machines.
 |---|---|
 | `flakeModules.clan` | `packages.clan-cli` at the repo's own `clan-core` pin; `checks.machine-<name>` with `org.clan.machineChecks = true` (right for a few servers, not for a fleet of desktops) |
 | `flakeModules.infra-clan` | an infra clan's clan from `infra.join`: tags, the deploy address, the provider's NixOS module (`infra.clan.providerModules`, hcloud: `nixosModules.hcloud-machine`), `infra.clan.machineModules` |
-| `org-pkgs/devenv/clan` | `clan` (the root `.env.schema`'s sops key through `varlock run`), `deploy [--switch]`, clan-cli build and completion, admin key copies, the `clan vars check` pre-push hook |
+| `org-pkgs/devenv/clan` | `clan` (the root `.env.schema`'s sops key through `varlock run`), `deploy boot\|switch`, clan-cli build and completion, admin key copies, the `clan vars check` pre-push hook |
 
 A missing piece is a pkgs PR, never a copy in the repo.
 
 ## deploy
 
 ```sh
-deploy <machine>...            # build it, clan vars upload, nixos-rebuild boot, reboot, check
-deploy --switch <machine>...   # build it, clan machines update --build-host localhost, check
+deploy boot <machine>...       # build it, clan vars upload, nixos-rebuild boot, reboot, check
+deploy switch <machine>...   # build it, clan machines update --build-host localhost, check
 ```
 
 Per machine, one at a time, in the order given: build that machine's
@@ -49,10 +49,11 @@ deployed with that module has no fixed address yet: it is reachable
 over the tailnet only. The operator's machine must be on the tailnet,
 or on the home LAN with an address in that prefix.
 
-- Default (boot and reboot): the first deploy of a machine that booted
+- The mode is always named; there is no default.
+- `boot` (boot and reboot): the first deploy of a machine that booted
   the org image, the kernel, the boot loader, the network, and when in
   doubt. It refuses to reboot the machine it runs on.
-- `--switch`: a service, a package, a setting.
+- `switch`: a service, a package, a setting.
 - Never `clan machines install` on a machine that booted the org image:
   it formats the disk.
 - Who may run it is the repo's `AGENTS.md` (home: the owner gives the
