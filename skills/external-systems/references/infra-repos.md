@@ -18,7 +18,9 @@ pkgs ships it; never copy its plumbing into a repo:
 
 - `flakeModules.terranix` (inside `flakeModules.default`) turns every
   `infra/<stack>/default.nix` into a stack: `packages.tofu-<stack>`,
-  `checks.tofu-validate-<stack>` (offline), `legacyPackages.infra.<stack>`,
+  `checks.tofu-validate-<stack>` (offline), `checks.tofu-env-<stack>`
+  (the stack's `.env.schema` names every variable a run needs, no
+  1Password read), `legacyPackages.infra.<stack>`,
   and `packages.state-check` for the `s3` backend.
 - `org-pkgs/devenv/terranix` (in `devenv.yaml` `imports`) adds the
   scripts `plan`, `destroy`, `apply`, `up`, `down`, `teardown-check`,
@@ -189,6 +191,16 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
   `state-check` (it changes nothing lasting) and read-only `tofu`
   commands. `apply`, `destroy`, `import`, `state` changes and
   `force-unlock` are the owner's.
+- **The gates are code** (pkgs `tofu-stack.sh`), not only rules:
+  `tofu <stack>` takes reading commands (`show`, `output`, `state
+  list`, `state show`) and refuses the rest without the owner's
+  `TERRANIX_OWNER=1`; never set it. On a stack that is no test stack,
+  `apply` refuses a plan that destroys or replaces anything (it names
+  each object) without `--allow-destroy`, and more than one resize at
+  once without `--allow-parallel` (plan one with
+  `-target=<address>`). Both flags are the owner's word: stop and
+  show the plan. `plan` refuses when `facts.json` exists and the
+  state is empty (a renamed stack, prefix or environment).
 - **Test stacks** the repo's `AGENTS.md` names are the exception:
   agents bring them up and down in a test cycle (throwaway branch,
   `up <stack>`, test, `down <stack>`, which ends with the teardown
@@ -198,9 +210,10 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
   plan; `down` works from any branch. Every run still waits for the owner's
   1Password approval, the proof a human is at the keyboard.
 - `apply` applies only the saved plan, and refuses on `main`, with
-  uncommitted `.nix`/`infra/` changes, and with a plan of another
-  generated config or older than 30 minutes. `up` keeps the first two
-  gates.
+  uncommitted `.nix`, `infra/` or `flake.lock` changes, from a branch
+  that lacks commits of `origin/main` (not on a test stack), and with
+  a plan of another generated config or older than 30 minutes. `up`
+  keeps the first two gates.
 - Flow for a production stack: PR, `plan` summarised in the PR in
   plain words with the monthly cost change, merge, then the apply from
   `main` (`main` is the desired state). An address stack's new
@@ -283,7 +296,13 @@ so a new image or key never replaces a running server.
   brings its teardown checks and its CLI (`cli <stack>
   hcloud|aws|flarectl`). A stack
   is its modules and its ports; a provider without a module is a pkgs
-  PR. Reference: pkgs' docs page "Terranix", "Fleet and provider
+  PR. A fleet object no enabled module creates (a typo in `provider`,
+  a `kind` nothing makes, a module left off) fails the stack, and so
+  does a machine label that replaces `clan`, `stack`, `machine` or
+  `fw-*`. To remove one protected object, name it in
+  `infra.hcloud.deleteProtection.except` and apply, then remove it;
+  never turn protection off for the stack. A server's private address
+  is pinned from its fact. Reference: pkgs' docs page "Terranix", "Fleet and provider
   modules".
 - No values flake: an infra clan reads neither `secrets` nor
   `not-secrets`. What is not secret is in `fleet.nix` or facts.
@@ -348,7 +367,10 @@ sops/, vars/             this clan's vars
 
 The clan itself comes from org-pkgs, never written per repo:
 `flakeModules.infra-clan` builds the inventory and machines from the
-fleet and facts (tags, deploy address naming the admin key, the
-provider's NixOS module such as `nixosModules.hcloud-machine`), and
+fleet and facts (tags, deploy address naming the admin key, root's
+SSH key from `infra.clan.adminKeys`, the provider's NixOS module such
+as `nixosModules.hcloud-machine`; it publishes `flake.lib.infra` and
+adds `checks.clan-core-pin`: clan-core must be the one clanServices
+locks), and
 `org-pkgs/devenv/clan` brings `clan` and `deploy`. Deploys, keys and
 the 1Password agent: [clan-repos.md](clan-repos.md).
