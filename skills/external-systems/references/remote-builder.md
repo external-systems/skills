@@ -245,6 +245,10 @@ zone `secrets.domains.org`) and the attic binary cache
 clanServices `headscale` and `attic` (home `inventory.nix`, instances
 `tailnet` and `cache`).
 
+- **A clan network (D129):** the tailnet is how `clan ssh`, `clan
+  machines update` and `deploy` reach home's machines
+  (`<machine>.tail.<org>`, priority 2500), before `internet` and the
+  machine's `targetHost` ([clan-repos.md](clan-repos.md)).
 - **Who is on the tailnet:** euc-hel-0 (`tag:cache`), every `pc`
   machine (user nodes, shared key var `headscale-tailnet-authkey`),
   and infrastructure's
