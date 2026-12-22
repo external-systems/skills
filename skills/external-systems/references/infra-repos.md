@@ -194,16 +194,13 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
   `state-check` (it changes nothing lasting) and read-only `tofu`
   commands. `apply`, `destroy`, `import`, `state` changes and
   `force-unlock` are the owner's.
-- **The gates are code** (pkgs `tofu-stack.sh`), not only rules:
-  `tofu <stack>` takes reading commands (`show`, `output`, `state
-  list`, `state show`) and refuses the rest without the owner's
-  `TERRANIX_OWNER=1`; never set it. On a stack that is no test stack,
-  `apply` refuses a plan that destroys or replaces anything (it names
-  each object) without `--allow-destroy`, and more than one resize at
-  once without `--allow-parallel` (plan one with
-  `-target=<address>`). Both flags are the owner's word: stop and
-  show the plan. `plan` refuses when `facts.json` exists and the
-  state is empty (a renamed stack, prefix or environment).
+- **The gates are code** (pkgs `tofu-stack.sh`), and pkgs' docs page
+  "Terranix" is their one description ("The shell side": what `plan`,
+  `apply` and `tofu <stack>` refuse and the flag that opens each gate;
+  `~/external-systems/pkgs/documentation/docs/terranix.md`). Read it
+  there, never from memory. The rules for an agent: never set
+  `TERRANIX_OWNER`; `--allow-destroy` and `--allow-parallel` only on
+  the owner's word, after showing the plan.
 - **Test stacks** the repo's `AGENTS.md` names are the exception:
   agents bring them up and down in a test cycle (throwaway branch,
   `up <stack>`, test, `down <stack>`, which ends with the teardown
@@ -212,11 +209,6 @@ On top of the org rules, stated in the repo's `AGENTS.md`:
   records the branch that applied it and refuses another branch's
   plan; `down` works from any branch. Every run still waits for the owner's
   1Password approval, the proof a human is at the keyboard.
-- `apply` applies only the saved plan, and refuses on `main`, with
-  uncommitted `.nix`, `infra/` or `flake.lock` changes, from a branch
-  that lacks commits of `origin/main` (not on a test stack), and with
-  a plan of another generated config or older than 30 minutes. `up`
-  keeps the first two gates.
 - Flow for a production stack: PR, `plan` summarised in the PR in
   plain words with the monthly cost change, merge, then the apply from
   `main` (`main` is the desired state). An address stack's new
@@ -299,13 +291,10 @@ so a new image or key never replaces a running server.
   brings its teardown checks and its CLI (`cli <stack>
   hcloud|aws|flarectl`). A stack
   is its modules and its ports; a provider without a module is a pkgs
-  PR. A fleet object no enabled module creates (a typo in `provider`,
-  a `kind` nothing makes, a module left off) fails the stack, and so
-  does a machine label that replaces `clan`, `stack`, `machine` or
-  `fw-*`. To remove one protected object, name it in
-  `infra.hcloud.deleteProtection.except` and apply, then remove it;
-  never turn protection off for the stack. A server's private address
-  is pinned from its fact. Reference: pkgs' docs page "Terranix", "Fleet and provider
+  PR. What a stack refuses (a fleet object nothing
+  creates, a reserved label), how one protected object is removed
+  (`deleteProtection.except`) and what is pinned from facts: the same
+  page, "Fleet and provider modules". Reference: pkgs' docs page "Terranix", "Fleet and provider
   modules".
 - No values flake: an infra clan reads neither `secrets` nor
   `not-secrets`. What is not secret is in `fleet.nix` or facts.
