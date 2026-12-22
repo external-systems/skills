@@ -25,11 +25,10 @@ deploy --switch <machine>...   # build it, clan machines update --build-host loc
 Per machine, one at a time, in the order given: build that machine's
 system first (a failure stops before anything changes), change it, then
 check `/run/current-system` is what was built, or stop before the next.
-Machines are built one by one, not all first: when a build fails,
-the machines before it already run the new system. Fix it and run the
-same list again: a machine that already booted the build is not
-rebooted. `check` builds every machine of an infra clan before a
-merge.
+The steps, the order, what a second run skips and how a failed build
+behaves: pkgs' docs page "Clan repos", section "deploy"
+(`~/external-systems/pkgs/documentation/docs/clan.md`), its one
+description.
 
 It finds the address in the clan CLI's own order and turns its
 `?Option=value&...` into ssh options:
@@ -64,14 +63,10 @@ or on the home LAN with an address in that prefix.
 - An admin key's private half lives in 1Password, its public half in
   the repo (`keys/<environment>.pub` in an infra clan; public by
   nature).
-- `infra.adminKeys.<environment>` (flakeModules.terranix) is one key file or a list:
-  every machine accepts all of them for root (set from the repo at
-  each deploy), the deploy address names the first. The key a server
-  gets from its provider at first boot only lets the first deploy in.
-  To change the admin key: list the new key second and deploy every
-  machine; then put it in the agent, list it first, drop the old one
-  and deploy again. Never swap the single key in one step: no machine
-  would accept the new address.
+- `infra.adminKeys.<environment>` (one key file or a list) is the one
+  source of an admin key: stacks upload it, machines accept it, deploy
+  addresses name it. How a key changes without a lockout: pkgs' docs
+  page "Clan repos" (the same file), never a one-step swap.
 - The 1Password SSH agent offers keys only from the vaults its
   `~/.config/1Password/ssh/agent.toml` lists. home manages it
   (`users/netsa/default.nix`); a vault of another account needs
