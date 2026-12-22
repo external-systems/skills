@@ -20,7 +20,7 @@ A repo whose tooling needs a secret commits `.env.schema` (the
 on disk and every read is approved in the 1Password app:
 
 ```env-spec
-# @plugin(@varlock/1password-plugin@2.0.6)
+# @plugin(./.devenv/state/varlock-plugins/1password-plugin)
 # @initOp(allowAppAuth=true, account=my.1password.com)
 # @defaultRequired=true @defaultSensitive=true
 # ---
@@ -32,9 +32,15 @@ SOPS_AGE_KEY=op(op://Personal/clan-sops-age/credential)
 SOPS_AGE_PUBLIC_KEY="age1..."
 ```
 
-- Pin the plugin version and varlock itself (1.26.0 in org-pkgs; 1.24.0 was the first release
-  the 2.0 plugin accepts); bump both together. varlock is an org-pkgs
-  package, never `bunx` (a download per run): in a flake
+- varlock and its plugins are org-pkgs packages, pinned by hash
+  (`varlock` 1.26.0, `varlock-plugins` with the 1Password plugin 2.0.6;
+  bump them together). The org shell and the `tofu-<stack>` wrappers
+  link the plugins to `.devenv/state/varlock-plugins`, and a schema
+  names one by path: `./.devenv/state/...` from the repo root,
+  `../../../.devenv/state/...` from `infra/_env/<env>/`. Never name the
+  npm package (`@plugin(@varlock/1password-plugin@2.0.6)`): varlock
+  then downloads code at run time that sees every secret. Never `bunx`
+  either (a download per run). varlock itself: in a flake
   `org-pkgs.packages.<system>.varlock`; in `devenv.nix`
   `inputs.org-pkgs.packages.${pkgs.stdenv.hostPlatform.system}.varlock`,
   or `config.org.terranix.varlock` in a shell that imports
