@@ -8,16 +8,14 @@ literals or tokens in any file. To add or wire a skill, load the
 external-systems skill first; its `references/skills-repo.md` has the
 full procedure.
 
-## Layout
-- `flake.nix`: inputs (`nixpkgs`/`flake-parts` follow `external-systems/pkgs`; `skills-*` sources are `flake = false`) and the imports (`org-pkgs.flakeModules.default` brings treefmt, docs and slides, lock-sync).
-- `flake-module.nix`: everything consumers evaluate. `sources` (raw inputs), `ownGroups` (this repo's skills by group), `selections` (ready-made source lists), `externalSkills` presets (`base` = the `core` group and the default, `full`), `mkSkillsTree`, `mkSkillsRuntime`, `packages.*`.
-- `lib/mk-skills.nix`: `mkSkills`/`skillSet`, a drop-in for the AGENTS flake's `mkSkills`. `lib/mk-skills-runtime.nix`: the runtime buildEnv. `lib/check-skill-metadata.py`: frontmatter validator.
-- `runtime/default.nix`: per-skill runtime needs (`packages`, `python`, `node`, `office`). `runtime/npm/`: npm modules on `NODE_PATH`.
-- `checks/flake-module.nix`: the skill gates (`checks.*`) and the `package-skills` and `skills-drift` apps. No dev partition and no dev inputs: formatting and docs come from org-pkgs.
-- `devenv.yaml` + `devenv.lock` + `devenv.nix`: the dev shell (devenv CLI; the org shell comes from external-systems/pkgs as `org-pkgs/devenv`). There is no flake devShell.
-- `documentation/`: the docs site (`docs/`) and slide deck (`slides/slides.md`), built by `org-pkgs.flakeModules.docs`; `documentation/flake-module.nix` holds the `docs.*` settings.
-- `skills/<name>/SKILL.md`: this repo's skills, with optional `references/` and `runtime.nix`. `skills/external-systems` is the org router: each org standard is a row in its "Org standards" table plus `references/<topic>.md`, not a separate skill; `checks.router-size` keeps its SKILL.md at 15,000 characters or less.
-- `rules/ground-rules.md`: the org ground rules, exported as `lib.groundRules` for every agent's system prompt (modules `homeModules.agents`); `checks.ground-rules-size` caps it at 2000 characters.
+## Where things are
+- A skill: `skills/<name>/SKILL.md`, with optional `references/` and `runtime.nix`. `skills/external-systems` is the org router: an org standard is a row in its "Org standards" table plus `references/<topic>.md`, not a new skill.
+- What consumers evaluate: `flake-module.nix` (`sources`, `ownGroups`, `selections`, the `externalSkills` presets `base` and `full`, `mkSkillsTree`, `mkSkillsRuntime`, `packages.*`); its helpers are in `lib/`.
+- What a skill's scripts need at run time: `runtime/default.nix` (`packages`, `python`, `node`, `office`); npm modules on `NODE_PATH` in `runtime/npm/`.
+- The gates and the `package-skills` and `skills-drift` apps: `checks/flake-module.nix`.
+- `rules/ground-rules.md`: the org ground rules, exported as `lib.groundRules` into every agent's system prompt. `checks.ground-rules-size` caps it at 2000 characters; `checks.router-size` caps the router's `SKILL.md` at 15,000.
+- An external skill source is a `skills-*` flake input (`flake = false`).
+- The standard files (`flake.nix`, `devenv.*`, `documentation/`, `.github/`, `.vscode/`) are the same in every org repo: `references/flake-standard.md` in the external-systems skill. CI changes are pkgs PRs, never made here.
 
 ## Consumers
 - external-systems/modules (`flake-parts/homeModules/agents/agents.nix`): `homeModules.agents` calls `mkSkillsTree` and `mkSkillsRuntime` with `homeSpec.agents.skills.{preset,extraSources}` and links the tree into pi (`~/.agents/skills`), kimi-code (`~/.kimi-code/skills`), claude-code (`~/.claude/skills`) and opencode.

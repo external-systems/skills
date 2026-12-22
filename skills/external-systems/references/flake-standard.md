@@ -75,9 +75,11 @@ The sections after this one hold the templates and procedures.
   the title of `README.md` and `documentation/docs/index.md`, as in the
   template, minus badges the repo has no source for. Private repos get
   none: shields.io cannot see them.
-- **`AGENTS.md`** (what the repo is, Layout, Build and check or Tool
-  loop, Rules) and `CLAUDE.md` containing `@AGENTS.md`, kept in step
-  with the code in the same PR.
+- **`AGENTS.md`** (what the repo is, Where things are, Build and check
+  or Tool loop, Rules; "Where things are" holds only what `ls` does not
+  show: this repo's own parts, what is generated, which doc answers
+  which question, never the standard files) and `CLAUDE.md` containing
+  `@AGENTS.md`, kept in step with the code in the same PR.
 - **No build output committed**: `result*`, `_site/`, `site/`,
   `documentation/site/`, `.devenv*`, `.pre-commit-config.yaml` are
   gitignored; CI is the only
