@@ -737,8 +737,29 @@ connects (direct SSH fails → VPN → Tor fallback):
 | `mycelium` | 800 | Mycelium overlay |
 | `tor` | 10 | onion services, last resort |
 
-`deploy.targetHost` in the inventory remains the plain-SSH baseline. SSH
-agent forwarding (`clan.core.networking.forwardAgent` /
+**The order the CLI really uses** (`clan_lib/network/network.py`,
+`get_best_remote`; `clan ssh` and `clan machines update` share it):
+
+1. `inventory.machines.<m>.deploy.targetHost`, when set. It wins over
+   every network: with it set, no network is ever tried.
+2. The networks, highest `priority` first: for each that lists the
+   machine as a peer, an SSH reachability test; the first that answers.
+3. `clan.core.networking.targetHost` of the machine: the last fallback.
+
+So to reach machines over a network, leave the inventory address unset
+and keep the underlay address in `clan.core.networking.targetHost`.
+
+A network is two exports of one service and instance: `networking`
+(`priority`, `module`, default `clan_lib.network.direct`) at instance
+scope and `peer` (`hosts`, `port`, `user`) per machine. The CLI reads
+only those three peer fields: `peer.SSHOptions` is ignored, so a key
+file or jump host comes from the operator's SSH configuration. A
+kernel-routed VPN (Tailscale, WireGuard) uses the `direct` module. An
+address is `user@host:port?Option=value`; an IPv6 literal goes in
+brackets (`root@[2001:db8::1]`). The org's tailnet is such a network
+(clanServices `headscale`, priority 2500, D129).
+
+SSH agent forwarding (`clan.core.networking.forwardAgent` /
 `inventory.machines.<name>.deploy.forwardAgent`) defaults to **off**; enable
 per machine only when the build host needs your agent for private repos,
 and consider deploy keys or token HTTPS instead.

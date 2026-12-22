@@ -25,10 +25,24 @@ deploy --switch <machine>...   # build it, clan machines update --build-host loc
 Per machine, one at a time, in the order given: build that machine's
 system first (a failure stops before anything changes), change it, then
 check `/run/current-system` is what was built, or stop before the next.
-It reads the address where clan does (the inventory's
-`deploy.targetHost`, then the machine's
-`clan.core.networking.targetHost`) and turns its `?Option=value&...`
-into ssh options.
+It finds the address in the clan CLI's own order and turns its
+`?Option=value&...` into ssh options:
+
+1. the inventory's `deploy.targetHost`, when set (it wins over every
+   network; infra clans set it through `flakeModules.infra-clan`);
+2. the exported clan networks, highest priority first, the first peer
+   that answers on SSH: the tailnet (clanServices `headscale`, 2500,
+   D129), then clan-core's `internet` (2000);
+3. the machine's `clan.core.networking.targetHost`.
+
+home sets no inventory address: its machines are reached over the
+tailnet, euc-hel-0 also over `internet`, and each home PC falls back to
+a fixed address in a private IPv6 prefix on the home LAN
+(`secrets.hosts.<m>.addresses.lan-fixed`, home
+`flake-parts/nixosModules/deploy-address.nix`). A machine that was never
+deployed with that module has no fixed address yet: it is reachable
+over the tailnet only. The operator's machine must be on the tailnet,
+or on the home LAN with an address in that prefix.
 
 - Default (boot and reboot): the first deploy of a machine that booted
   the org image, the kernel, the boot loader, the network, and when in
