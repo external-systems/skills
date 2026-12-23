@@ -279,7 +279,8 @@ clanServices `headscale` and `attic` (home `inventory.nix`, instances
   operator rule (the user who logs in becomes the Tailscale operator),
   UDP GRO forwarding for subnet routers and loose rpfilter. Another
   fleet joins with clanServices alone; modules has no tailscale module.
-- **Deploying euc-hel-0:** it builds on itself and cannot fetch the
+- **Deploying euc-hel-0:** `deploy switch euc-hel-0`, which builds on the
+  machine you run it on. When it must build on itself it cannot fetch the
   private `secrets` input: `clan machines update euc-hel-0 --upload-inputs`.
 
 For agents:

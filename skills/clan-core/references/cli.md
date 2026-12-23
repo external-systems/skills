@@ -16,7 +16,7 @@ Top-level commands (registry in `pkgs/clan-cli/clan_cli/cli.py`):
 |---|---|
 | `clan init <name>` | scaffold a new clan (replaces the removed `clan flakes create`; interactive; new clans get the age backend, `p2p-ssh-iroh`, sshd/users/inventory instances) |
 | `clan machines list / create / delete` | machine registry ops (`machines create <name> --tags ... --target-address ...`) |
-| `clan machines update <machine>` | SSH deploy (bootloader-registered, `--no-check`, `--specialisation`) |
+| `clan machines update <machine>` | SSH deploy (bootloader-registered, `--no-check`, `--specialisation`); in org repos use `deploy boot\|switch <machine>` instead |
 | `clan machines install <machine>` | first-time install (disko + vars bootstrap); commits to the current branch, see [references/install.md](install.md) |
 | `clan machines build` | build a machine closure (`--no-secrets`, `--no-sandbox`, `--system` since 26.05; `vm` format removed) |
 | `clan machines hardware` | gather `facter.json` reports |
@@ -25,7 +25,9 @@ Top-level commands (registry in `pkgs/clan-cli/clan_cli/cli.py`):
 | `clan vars ...` | secrets workflow (below) |
 | `clan secrets ...` | low-level sops secrets ops (admin users/groups, debugging — prefer vars) |
 | `clan select <selector> [--impure]` | evaluate a flake selector, print JSON (e.g. `clan select 'clan.?exports'`) |
-| `clan show` / `clan network` | clan meta / network info |
+| `clan network ping <machine>` | is it online, over the clan networks in priority order; read the words, the exit code is 0 for `not reachable` too |
+| `clan network list` / `clan network overview` | networks and their peers / the state of all of them |
+| `clan show` | clan meta |
 | `clan backups list` | state backups (driven by `clan.core.state`) |
 | `clan flash` / `clan templates` / `clan completions` | imaging, clan templates, shell completions |
 
