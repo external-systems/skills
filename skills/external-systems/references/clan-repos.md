@@ -15,15 +15,38 @@ how a clan repo builds, deploys or reaches its machines.
 
 A missing piece is a pkgs PR, never a copy in the repo.
 
+## Is a machine online
+
+Check before a deploy, an `ssh` or a debugging session on another
+machine, in this order, from the clan repo's devenv shell:
+
+| Try | Tells | Mind |
+|---|---|---|
+| 1. `clan network ping <machine>` | whether it answers on SSH over a clan network, the way `deploy` and `clan ssh` reach it | Read the words `reachable` or `not reachable`: the exit code is 0 for both. An offline machine takes about 30 s; let it finish. It checks the port, not the login |
+| 2. `tailscale status` | every tailnet node at once, with `offline, last seen ...`; instant, no 1Password | Only the tailnet; `-` or `idle` is online |
+| 3. `clan ssh <machine>` | that the login works too | Opens a shell; for one command add `-c <command>` |
+
+`clan network list` shows the networks and their peers, `clan network
+overview` the state of all of them (slow when machines are offline).
+"not found in any network" is a wrong name or a machine on no clan
+network, not an offline one. A PC that is off is normal: say so and go
+on with what does not need it, never retry in a loop.
+
 ## deploy
 
+The default way to change a machine in every clan repo. `clan machines
+update` by hand is only for what `deploy` cannot do (`--specialisation`,
+`--no-check`).
+
 ```sh
-deploy boot <machine>...       # build it, clan vars upload, nixos-rebuild boot, reboot, check
-deploy switch <machine>...   # build it, clan machines update --build-host localhost, check
+deploy boot <machine>...       # ping it, build it, clan vars upload, nixos-rebuild boot, reboot, check
+deploy switch <machine>...   # ping it, build it, clan machines update --build-host localhost, check
 ```
 
-Per machine, one at a time, in the order given: build that machine's
-system first (a failure stops before anything changes), change it, then
+Per machine, one at a time, in the order given: check it is online
+(`clan network ping`, else SSH to its own deploy address; no answer
+stops before anything is built), build that machine's
+system (a failure stops before anything changes), change it, then
 check `/run/current-system` is what was built, or stop before the next.
 The steps, the order, what a second run skips and how a failed build
 behaves: pkgs' docs page "Clan repos", section "deploy"
