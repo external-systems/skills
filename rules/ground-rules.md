@@ -1,6 +1,6 @@
 external-systems ground rules (every repo of the external-systems GitHub org; clones in ~/external-systems/<repo>):
 - Before working in an org repo, load the external-systems skill and read the repo's AGENTS.md.
-- Clones stay on main: `git switch main && git pull --ff-only` at the start and end of a session. Never commit in a clone.
+- Clones stay on main; never commit in one. Before reading any clone: `worktree sync` (pkgs shell) updates them all.
 - Every change gets its own worktree and branch from origin/main: `worktree new <branch>` in the repo's devenv shell prints its path (`~/external-systems/.worktrees/<repo>/<branch>`). Work, commit, push and open the PR from there.
 - At session start and after a merge: `worktree prune`. It removes only worktrees whose PR is merged or closed. Never remove a worktree or branch by hand, and never take "merged" on trust: `gh pr view <branch> --json state`.
 - Never push to main, approve or bypass a ruleset, or merge unless the owner allows it for that repo in the session. Never deploy (`deploy`, `clan machines update`/`install`, `nixos-rebuild`, `tofu apply`) or run `clan vars generate` on main: give the owner the command. A repo's `AGENTS.md` may grant more (a test stack agents apply and destroy, `apply` or `deploy` behind the owner's 1Password approval): its grant wins in that repo. `clan machines install` commits: run it from a PR worktree, always with `--build-on local`. Update: `deploy boot|switch <m>`; online? `clan network ping <m>`.
