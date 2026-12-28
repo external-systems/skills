@@ -336,9 +336,11 @@ client role is self-contained (clanServices D125), no modules input.
 
 ### Inputs and merge order
 
-`org-pkgs`, `clan-core`, `clanServices` (following both). clan-core is
-pinned to the rev clanServices tests against, and the two move in one
-PR after the clanServices PR merges. Another clan (home) reaches an
+`org-pkgs`, `clanServices` (following `org-pkgs`), and `clan-core`,
+which follows clanServices' pin: one `nix flake update clanServices`
+moves both, after the clanServices PR merges
+([flake-standard.md](flake-standard.md), "Consuming clanServices").
+Another clan (home) reaches an
 infra clan's services only through public values (a URL) and a
 credential carried through 1Password: never shared vars or imports.
 
@@ -362,7 +364,6 @@ The clan itself comes from org-pkgs, never written per repo:
 fleet and facts (tags, deploy address naming the admin key, root's
 SSH key from `infra.adminKeys`, the provider's NixOS module such
 as `nixosModules.hcloud-machine`; it publishes `flake.lib.infra` and
-adds `checks.clan-core-pin`: clan-core must be the one clanServices
-locks), and
+brings `flakeModules.clan` with `checks.clan-core-pin`), and
 `org-pkgs/devenv/clan` brings `clan` and `deploy`. Deploys, keys and
 the 1Password agent: [clan-repos.md](clan-repos.md).
