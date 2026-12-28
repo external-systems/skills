@@ -1,0 +1,64 @@
+{{- /* What upstream's setup.sh does with install/lib/db.sh: the server creates
+the schema, but only this seed makes a usable install. Runs after every
+install and upgrade; it seeds an empty database once. */}}
+{{- $init := required "files/hmdm_init.en.sql is missing: run files/fetch.sh" (.Files.Get "files/hmdm_init.en.sql") }}
+{{- $post := required "files/post_seed.sql is missing: run files/fetch.sh" (.Files.Get "files/post_seed.sql") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mdmesh-seed
+data:
+  init.sql: {{ $init | replace "_ADMIN_EMAIL_" (printf "admin@%s" .Values.hostname) | toJson }}
+  post_seed.sql: {{ $post | toJson }}
+  seed.sh: |
+    set -euo pipefail
+    db() { psql -h postgres -U mdmesh -d mdmesh -X -v ON_ERROR_STOP=1 -qAt "$@"; }
+    # The server answers once its migrations are over.
+    until (exec 3<>/dev/tcp/server/8080 &&
+      printf 'GET /rest/public/name HTTP/1.0\r\nHost: server\r\n\r\n' >&3 &&
+      head -n1 <&3 | grep -q ' 200') 2>/dev/null; do sleep 3; done
+    state=$(db -c "SELECT (SELECT count(*) FROM settings)||'/'||(SELECT count(*) FROM devices)")
+    case "$state" in
+      0/0)
+        md5=$(printf %s "$ADMIN_PASSWORD" | md5sum | cut -d' ' -f1 | tr a-f A-F)
+        hash=$(printf %s5YdSYHyg2U "$md5" | sha1sum | cut -d' ' -f1)
+        token=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+        { echo 'BEGIN;'; cat /seed/init.sql
+          printf "\n\\\\set h '%s'\n\\\\set t '%s'\n" "$hash" "$token"
+          echo "UPDATE users SET password=:'h', passwordreset=true, passwordresettoken=:'t' WHERE login='admin';"
+          echo 'COMMIT;'; } | db
+        echo "seeded" ;;
+      0/*) echo "devices but no settings row: not seeding" >&2; exit 1 ;;
+      *) echo "already seeded" ;;
+    esac
+    db < /seed/post_seed.sql
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mdmesh-seed-{{ .Release.Revision }}
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mdmesh
+        app.kubernetes.io/component: seed
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: seed
+          image: {{ .Values.images.postgres }}
+          command: [bash, /seed/seed.sh]
+          env:
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: DB_PASSWORD}}
+            - name: ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: ADMIN_PASSWORD}}
+          volumeMounts:
+            - {name: seed, mountPath: /seed}
+      volumes:
+        - {name: seed, configMap: {name: mdmesh-seed}}

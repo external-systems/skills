@@ -1,0 +1,180 @@
+{{- $proxies := required "set trustedProxies to the ingress controller's source range (the pod CIDR)" .Values.trustedProxies }}
+{{- $labels := "app.kubernetes.io/name: mdmesh" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mdmesh-postgres
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{ $labels }}
+      app.kubernetes.io/component: postgres
+  template:
+    metadata:
+      labels:
+        {{ $labels }}
+        app.kubernetes.io/component: postgres
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: postgres
+          image: {{ .Values.images.postgres }}
+          env:
+            - {name: POSTGRES_DB, value: mdmesh}
+            - {name: POSTGRES_USER, value: mdmesh}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: DB_PASSWORD}}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, mdmesh, -d, mdmesh]}
+            periodSeconds: 5
+          volumeMounts:
+            # The parent directory: from 18 the image keeps the cluster in 18/docker
+            - {name: pgdata, mountPath: /var/lib/postgresql}
+      volumes:
+        - {name: pgdata, persistentVolumeClaim: {claimName: mdmesh-pgdata}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mdmesh-server
+spec:
+  # One: wake sockets and sign-in limits are in this process's memory, and the
+  # start runs the database migrations.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{ $labels }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        {{ $labels }}
+        app.kubernetes.io/component: server
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.images.postgres }}
+          command: [sh, -c, "until pg_isready -h postgres -U mdmesh -d mdmesh; do sleep 2; done"]
+        # Docker fills a new volume from the image, Kubernetes does not: without
+        # this the volume hides the image's email templates.
+        - name: email-templates
+          image: {{ .Values.images.server }}
+          command: [sh, -c, "rm -rf /data/emails && cp -r /opt/mdmesh/emails /data/emails"]
+          volumeMounts:
+            - {name: files, mountPath: /data}
+      containers:
+        - name: server
+          image: {{ .Values.images.server }}
+          env:
+            - {name: DB_HOST, value: postgres}
+            - {name: BASE_URL, value: "https://{{ .Values.hostname }}"}
+            - {name: SECURE_ENROLLMENT, value: "0"}
+            - {name: LEGACY_DEVICE_API, value: "0"}
+            - {name: JAVA_OPTS, value: {{ .Values.server.javaOptions | quote }}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: DB_PASSWORD}}
+            - name: HASH_SECRET
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: HASH_SECRET}}
+          ports: [{containerPort: 8080}]
+          # Migrations run in the start. A kill in the middle leaves
+          # Liquibase's lock behind, so give it half an hour.
+          startupProbe:
+            httpGet: {path: /rest/public/name, port: 8080}
+            periodSeconds: 5
+            failureThreshold: 360
+          readinessProbe:
+            httpGet: {path: /rest/public/name, port: 8080}
+          resources: {{- toYaml .Values.server.resources | nindent 12 }}
+          volumeMounts:
+            - {name: files, mountPath: /opt/mdmesh}
+      volumes:
+        - {name: files, persistentVolumeClaim: {claimName: mdmesh-files}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mdmesh-supervisor
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{ $labels }}
+      app.kubernetes.io/component: supervisor
+  template:
+    metadata:
+      labels:
+        {{ $labels }}
+        app.kubernetes.io/component: supervisor
+    spec:
+      # Must stay false: the Service `supervisor` would inject
+      # SUPERVISOR_PORT=tcp://..., which the supervisor reads as its port.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: supervisor
+          image: {{ .Values.images.supervisor }}
+          env:
+            - {name: GITHUB_REPO, value: MDMesh-app/MDMesh}
+            - {name: UPDATE_CHANNEL, value: stable}
+            - {name: CURRENT_VERSION, value: {{ .Chart.AppVersion | quote }}}
+            # No Docker socket here: an update is a `helm upgrade`.
+            - {name: APPLY_SUPPORTED, value: "0"}
+            - {name: AUTO_UPDATE, value: "0"}
+          ports: [{containerPort: 9000}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: 9000}
+          volumeMounts:
+            - {name: supervisor, mountPath: /backups}
+      volumes:
+        - {name: supervisor, persistentVolumeClaim: {claimName: mdmesh-supervisor}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mdmesh-web
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{ $labels }}
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        {{ $labels }}
+        app.kubernetes.io/component: web
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: {{ .Values.images.web }}
+          env:
+            - {name: MDMESH_EXPOSURE, value: proxy}
+            - {name: SITE_ADDRESS, value: ":8080"}
+            - {name: BASE_URL, value: "https://{{ .Values.hostname }}"}
+            - {name: EDGE_TRUSTED_PROXIES, value: {{ $proxies | quote }}}
+            - {name: TRUSTED_PROXIES, value: ""}
+            - {name: MDMESH_ORIGIN_TLS, value: "0"}
+            - {name: EDGE_BIND, value: "0.0.0.0:8080"}
+            - {name: COMPOSE_PROFILES, value: ""}
+          ports: [{containerPort: 8080}]
+          # The console itself, not /healthz: that one is 503 while the server
+          # restarts, and the edge must stay up then to answer for it.
+          readinessProbe:
+            httpGet: {path: /, port: 8080}
+          volumeMounts:
+            - {name: edge, mountPath: /data, subPath: data}
+            - {name: edge, mountPath: /config, subPath: config}
+      volumes:
+        - {name: edge, persistentVolumeClaim: {claimName: mdmesh-edge}}

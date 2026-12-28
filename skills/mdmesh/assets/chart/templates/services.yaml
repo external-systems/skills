@@ -1,0 +1,17 @@
+{{- /* `server` and `supervisor` are hardcoded in the web image's Caddyfile:
+one release per namespace. */}}
+{{- range $name, $port := dict "postgres" 5432 "server" 8080 "supervisor" 9000 "web" 8080 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app.kubernetes.io/name: mdmesh
+    app.kubernetes.io/component: {{ $name }}
+  ports:
+    - name: {{ $name }}
+      port: {{ int $port }}
+      targetPort: {{ int $port }}
+{{- end }}

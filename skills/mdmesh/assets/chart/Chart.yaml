@@ -1,0 +1,7 @@
+apiVersion: v2
+name: mdmesh
+description: MDMesh (Android device management) behind your own ingress controller
+type: application
+version: 0.1.0
+# The MDMesh release. Move it together with values.yaml `images` and files/*.sql.
+appVersion: "0.6.5"

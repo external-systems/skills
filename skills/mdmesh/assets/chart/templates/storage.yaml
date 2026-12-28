@@ -1,0 +1,17 @@
+{{- range $name, $size := dict "pgdata" .Values.storage.database "files" .Values.storage.files "supervisor" .Values.storage.supervisor "edge" .Values.storage.edge }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mdmesh-{{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $.Values.storage.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+{{- end }}

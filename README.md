@@ -229,6 +229,11 @@ their description):
   layout (inputs, flake-parts module, devenv editable venv, pkgs overlay
   packages), overrides for native libs and sdist build systems, lock
   maintenance, and a debugging table of real error messages.
+- `mdmesh` — MDMesh, the self-hosted Android device management server:
+  apps, configurations, kiosk, enrollment and the REST API (with a helper
+  script), the NixOS clan service, a Helm chart (`assets/chart`), database
+  and backup, developing and extending it, debugging, and websites as
+  locked-down APKs.
 - `odoo` — the owner's Odoo test instances through
   `hostSpec.services.odoo`: configuring, using (reset, snapshots,
   Mailpit, LAN clients), changing the module and its VM tests, debugging.
