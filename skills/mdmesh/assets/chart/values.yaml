@@ -1,0 +1,41 @@
+# Public name of the console and the device API. It goes into every enrollment
+# QR code: changing it later breaks the enrolled devices.
+hostname: mdm.example.com
+
+# By digest, from the release's signed manifest.json (components.images).
+images:
+  postgres: docker.io/library/postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+  server: ghcr.io/mdmesh-app/mdmesh-server@sha256:e70960411dcb7f375da3215dbeef7d5ebf5cbc4e2153c94c35e014d6c3aa1d43
+  web: ghcr.io/mdmesh-app/mdmesh-web@sha256:db7b71dcaab0d6dcc99fae604af6f6ce4d32094f849ffaebc497c573f267a7f2
+  supervisor: ghcr.io/mdmesh-app/mdmesh-supervisor@sha256:aeaccd448c04336223b20241dba8fa52a14aeb37699048bd1174196f2436223c
+
+# Secret with the keys DB_PASSWORD, HASH_SECRET and ADMIN_PASSWORD (the first
+# admin password; MDMesh asks for a new one at the first login). Create it
+# before the install, letters and digits only. Keep DB_PASSWORD for good.
+existingSecret: mdmesh
+
+# Who MDMesh's edge believes about the client address and HTTPS: the addresses
+# the ingress controller's pods connect from (usually the pod CIDR). IPv4 /8
+# or narrower, IPv6 /16 or narrower; never the word `host`.
+trustedProxies: ""
+
+ingress:
+  enabled: true
+  className: ""
+  annotations: {}
+  # Secret with the certificate; empty: the controller's default certificate.
+  tlsSecret: ""
+
+server:
+  javaOptions: ""
+  resources:
+    requests: {cpu: 100m, memory: 768Mi}
+    limits: {memory: 2Gi}
+
+# Kept on `helm uninstall`. storageClass "" is the cluster's default.
+storage:
+  storageClass: ""
+  database: 10Gi
+  files: 20Gi
+  supervisor: 1Gi
+  edge: 1Gi
