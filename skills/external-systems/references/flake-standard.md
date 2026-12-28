@@ -132,13 +132,17 @@ clanServices = {
 
 - An inventory instance references a service as
   `module.input = "clanServices"`.
-- Declare the interfaces its services export, or evaluation of the
-  exports fails with `Export interface: '<name>' doesn't exist`:
-  `clan = { inherit (inputs.clanServices.lib) exportInterfaces; };`.
+- Import `inputs.clanServices.flakeModules.default` next to
+  `inputs.clan-core.flakeModules.default` (an infra clan:
+  `flakeModules.infra-clan`, which brings it). It declares the services'
+  export interfaces and fleet checks; without it the exports fail with
+  `Export interface: '<name>' doesn't exist`.
+- The shell: `devenv.yaml` has a `clanServices` input (`flake: false`)
+  and imports `clanServices/devenv/clan` (`clan`, `deploy`).
 - Bump clan-core: change the revision in clanServices, run the VM suites
-  it affects, merge; then `nix flake update clanServices` in each clan
-  repo.
-- `checks.clan-core-pin` (`flakeModules.clan`) fails when a repo locks
+  it affects, merge; then `nix flake update clanServices` and
+  `sync-locks` in each clan repo.
+- `checks.clan-core-pin` fails when a repo locks
   another clan-core than clanServices does. After adding the `follows`
   line to an existing repo, run `nix flake update clanServices`: a plain
   `nix flake lock` can take another revision.

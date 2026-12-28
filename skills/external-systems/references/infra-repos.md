@@ -359,11 +359,11 @@ machines/<name>/         rare overrides only
 sops/, vars/             this clan's vars
 ```
 
-The clan itself comes from org-pkgs, never written per repo:
+The clan itself comes from clanServices, never written per repo:
 `flakeModules.infra-clan` builds the inventory and machines from the
 fleet and facts (tags, deploy address naming the admin key, root's
 SSH key from `infra.adminKeys`, the provider's NixOS module such
 as `nixosModules.hcloud-machine`; it publishes `flake.lib.infra` and
-brings `flakeModules.clan` with `checks.clan-core-pin`), and
-`org-pkgs/devenv/clan` brings `clan` and `deploy`. Deploys, keys and
+brings `flakeModules.default` with `checks.clan-core-pin`), and
+`clanServices/devenv/clan` brings `clan` and `deploy`. Deploys, keys and
 the 1Password agent: [clan-repos.md](clan-repos.md).
