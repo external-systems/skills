@@ -118,10 +118,30 @@ than doing it unasked.
 
 ## Consuming clanServices
 
-A clan repo adds external-systems/clanServices with
-`clanServices.inputs.org-pkgs.follows = "org-pkgs"` and
-`clanServices.inputs.clan-core.follows = "clan-core"`, and an inventory
-instance references it as `module.input = "clanServices"`.
+clanServices holds the org's one clan-core pin, an exact revision in its
+`flake.nix`, because its VM suites prove a bump. A clan repo has no pin
+of its own:
+
+```nix
+clan-core.follows = "clanServices/clan-core";
+clanServices = {
+  url = "github:external-systems/clanServices";
+  inputs.org-pkgs.follows = "org-pkgs";
+};
+```
+
+- An inventory instance references a service as
+  `module.input = "clanServices"`.
+- Declare the interfaces its services export, or evaluation of the
+  exports fails with `Export interface: '<name>' doesn't exist`:
+  `clan = { inherit (inputs.clanServices.lib) exportInterfaces; };`.
+- Bump clan-core: change the revision in clanServices, run the VM suites
+  it affects, merge; then `nix flake update clanServices` in each clan
+  repo.
+- `checks.clan-core-pin` (`flakeModules.clan`) fails when a repo locks
+  another clan-core than clanServices does. After adding the `follows`
+  line to an existing repo, run `nix flake update clanServices`: a plain
+  `nix flake lock` can take another revision.
 
 ## What pkgs provides
 

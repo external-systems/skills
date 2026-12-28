@@ -9,7 +9,7 @@ how a clan repo builds, deploys or reaches its machines.
 
 | Piece | Gives |
 |---|---|
-| `flakeModules.clan` | `packages.clan-cli` at the repo's own `clan-core` pin; `checks.machine-<name>` with `org.clan.machineChecks = true` (right for a few servers, not for a fleet of desktops) |
+| `flakeModules.clan` | `packages.clan-cli` at the repo's `clan-core`; `checks.clan-core-pin` (it is the one clanServices pins); `checks.machine-<name>` with `org.clan.machineChecks = true` (right for a few servers, not for a fleet of desktops) |
 | `flakeModules.infra-clan` | an infra clan's clan from `infra.join`: tags, the deploy address, the provider's NixOS module (`infra.clan.providerModules`, hcloud: `nixosModules.hcloud-machine`), `infra.clan.machineModules` |
 | `org-pkgs/devenv/clan` | `clan` (the root `.env.schema`'s sops key through `varlock run`), `deploy boot\|switch`, clan-cli build and completion, admin key copies, the `clan vars check` pre-push hook |
 
