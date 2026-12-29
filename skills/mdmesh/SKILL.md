@@ -22,9 +22,10 @@ packages (`com.hmdm`), table names and some seed data keep the old name.
 | Change MDMesh's code, build it, extend it, send a PR | [references/develop.md](references/develop.md) |
 | Something is broken | [references/debug.md](references/debug.md) |
 
-`scripts/mdmesh-api.py` uploads an APK, assigns it to a configuration
-(also as the kiosk app), makes an enrollment QR payload and queues
-commands. Use it before writing REST calls by hand; `--help` lists them.
+`scripts/mdmesh-api.py` uploads an APK, assigns or unassigns it, grants
+its permissions, sets the kiosk background, shows check-ins and installs
+(`status`), makes an enrollment QR payload and queues commands. Use it
+before writing REST calls or SQL by hand; `--help` lists them.
 
 ## How it works
 

@@ -27,7 +27,7 @@ PostgreSQL folds the names to lower case. `devices.info`, `infoJson`,
 
 ```sql
 -- what is waiting for a device
-SELECT id, type, status, requirescapability FROM agentcommand
+SELECT id, type, status, detail, payload, requirescapability FROM agentcommand
  WHERE devicenumber = '...' ORDER BY id DESC LIMIT 20;
 ```
 
