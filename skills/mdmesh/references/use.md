@@ -13,8 +13,13 @@ $s get /private/configurations/search | jq '.[]|{id,name}'
 $s upload app.apk                        # the library
 $s assign com.example.app 4 --kiosk      # the configuration
 $s qr 4 --uses 10 --hours 48 | qrencode -t ansiutf8
+$s status 4                              # check-ins, installs, kiosk apps
 $s get /private/agent/v1/devices/<id>/configStatus
 ```
+
+Also `unassign` (`--uninstall` takes the app off devices), `grant` and
+`background`. On the owner's server use the wrapper,
+`mdmesh-api <command>` in android-apk's devenv shell: it brings the password.
 
 An upload changes no device. Devices move when the configuration's row
 points at the new version: `assign` again, or let the configuration
@@ -60,6 +65,15 @@ settings show only for uploaded APKs, whose manifest the server can read.
   several versions has a row for each; send one, or the save fails with
   `error.internal.server`. `applications: null` keeps the stored list,
   `[]` empties it.
+- **A save answers OK to fields it ignores.** Read the configuration back
+  and compare; the script does.
+- Kiosk background: upload to `/private/web-ui-files/raw`, commit with
+  `/private/web-ui-files/update`, then save with
+  `backgroundImageAction: "replace"` *and* `backgroundImageFileId`. The id
+  alone keeps the old image. MDMesh does not set the lock screen's.
+- Permissions: `managedAppPermissions`, rows of `{applicationId,
+  permission, state: grant|deny}`; `applicationId` is the app's id, and the
+  app must be in the configuration.
 - Kiosk: `kioskMode` plus `mainAppId`. When the main app is the only one
   with `showIcon`, the device gets `mode: single` and is pinned to it;
   otherwise it shows a launcher with the shown apps.

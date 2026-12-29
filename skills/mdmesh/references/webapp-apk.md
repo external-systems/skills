@@ -1,16 +1,19 @@
 # A website as a locked-down app
 
 external-systems/android-apk (`~/external-systems/android-apk`) builds an
-APK that shows one website and nothing else, with Nix and no Gradle. Its
-docs: `documentation/docs/{build,lockdown,camera,tailscale}.md`. The app
-is one file, `MainActivity.java`; the build is `android/package.nix`,
-x86_64-linux only.
+APK around one website, with Nix and no Gradle, x86_64-linux only. Read
+its `AGENTS.md` first. `documentation/docs/build.md` holds the apps it
+builds, every parameter of `android/package.nix`, the upload and the
+tests; `lockdown.md`, `camera.md` and `tailscale.md` the rest.
+
+It also builds a **Wi-Fi app** for kiosks (`apk-wifi`): joining a network
+without showing Android's Settings.
 
 ## Two layers of lockdown
 
 | Layer | Holds the user | Set in |
 |---|---|---|
-| The app | on the site: only `allowedHosts` load (others 403), https only, no new windows, downloads, file access or geolocation; camera only for allowed hosts | `package.nix` parameters |
+| The app | on the site: https only, no address bar, camera only for allowed hosts. Strict by default (only `allowedHosts` load); `anyResources` and `openLinks` open it up | `package.nix` parameters |
 | MDMesh kiosk | in the app: no home, recents or other apps | the configuration |
 
 The app alone does not stop anyone leaving it; the kiosk alone does not
@@ -18,10 +21,9 @@ stop a link leading off the site. Use both.
 
 ## A real app
 
-Call `package.nix` with own values: `pname`, `appId`, `appName`,
-`startUrl` (https), `allowedHosts`, `imageHosts`, `versionCode`,
-`versionName`, `keystore`, `keystorePassword`, `keyAlias`. The demo's call
-is `flake-parts/apk.nix`.
+Call `package.nix` with own values, as `flake-parts/apk.nix` does. Ask
+the owner how strict it should be before choosing: a site behind a login
+usually needs `anyResources` and `openLinks` to work whole.
 
 - **Key:** `signing/demo-only.p12` is public; anyone can sign an update
   with it. A real app gets its own key from 1Password through varlock.
@@ -33,18 +35,17 @@ is `flake-parts/apk.nix`.
   the latest version, pass a dotted one.
 - **Login pages:** a sign-in on another host needs that host in
   `allowedHosts`.
-- **Photos:** a file input may not open a camera in kiosk; have the site
-  use `getUserMedia`.
+- **Photos:** a file input for images opens the camera, also in a kiosk;
+  `newPhotosOnly` leaves out old photos.
 
 ## Onto devices
 
-```sh
-nix build .#apk
-scripts/mdmesh-api.py upload result/*.apk
-scripts/mdmesh-api.py assign <appId> <configuration> --kiosk
-```
+In that repo's devenv shell, with everything committed: `apk-test` (the
+apps in an emulator's kiosk), then `mdmesh-upload [--assign
+<configuration>] <app>`. For an APK from elsewhere,
+`scripts/mdmesh-api.py upload` and `assign`.
 
-The device then gets `kiosk.mode: single`, `pinPackage: <appId>` and an
+With `assign --kiosk` the device gets `kiosk.mode: single`, `pinPackage: <appId>` and an
 `app.install` with the hash.
 
 Without the console: the clan service serves a directory at `/apks/`
